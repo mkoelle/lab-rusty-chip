@@ -1,20 +1,23 @@
-//! Ultrasonic atomizer controller.
+//! Ultrasonic atomizer controller. Takes commands from its own button and from `atomizer_remote`.
 //!
 //! Wiring (see readme.md in this folder):
 //! - GPIO26 -> MOSFET gate, switches the atomizer board's power (10k pull-down keeps it off at boot)
 //! - GPIO27 -> optocoupler LED, "presses" the board's trigger button
 //! - GPIO19 <- mode button to GND (internal pull-up)
-//! - GPIO18 <- water float switch to GND (internal pull-up), closed = water present
+
+mod radio;
 
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use atomizer_logic::{Controller, Timing};
+use atomizer_link::{Message, Status};
+use atomizer_logic::{Controller, Mode, RunTimer, Timing};
 use debounce::{ButtonEvent, Debouncer};
 use esp_idf_svc::hal::{
     gpio::{PinDriver, Pull},
     peripherals::Peripherals,
 };
+use radio::Radio;
 
 const FRAME_INTERVAL: Duration = Duration::from_millis(10);
 
@@ -25,9 +28,12 @@ const TIMING: Timing = Timing {
     settle_frames: 50, // 500ms for the board to boot after power-on
 };
 
+/// The mist turns itself off after this long, even if the remote is gone.
+const MAX_ON_TIME: Duration = Duration::from_secs(30 * 60);
+/// How often the remote gets an update when nothing changes.
+const STATUS_INTERVAL: Duration = Duration::from_millis(500);
+
 const BUTTON_DEBOUNCE_FRAMES: u8 = 3;
-/// Water level must read low for 0.5s before it counts, so sloshing doesn't trip it.
-const WATER_DEBOUNCE_FRAMES: u8 = 50;
 
 fn main() -> anyhow::Result<()> {
     // It is necessary to call this function once. Otherwise some patches to the runtime
@@ -46,39 +52,48 @@ fn main() -> anyhow::Result<()> {
     trigger.set_low()?;
 
     let mode_pin = PinDriver::input(pins.gpio19, Pull::Up)?;
-    let water_pin = PinDriver::input(pins.gpio18, Pull::Up)?;
 
     let mut mode_button = Debouncer::new(BUTTON_DEBOUNCE_FRAMES);
-    // "Pressed" here means the float switch is open: water is low
-    let mut water_low = Debouncer::new(WATER_DEBOUNCE_FRAMES);
 
+    let radio = Radio::new(peripherals.modem)?;
+    let mut last_command = 0;
+    let mut last_sent = Instant::now();
+
+    let boot = Instant::now();
+    let mut run_timer = RunTimer::new(MAX_ON_TIME);
     let mut controller = Controller::new(TIMING);
     let mut last_status = controller.status();
     log::info!("Atomizer ready: {last_status:?}");
 
     loop {
-        match water_low.update(water_pin.is_high()) {
-            Some(ButtonEvent::Pressed) => log::warn!("Water: LOW"),
-            Some(ButtonEvent::Released) => log::info!("Water: OK"),
-            None => {}
-        }
-        let water_ok = !water_low.is_pressed();
-
         if mode_button.update(mode_pin.is_low()) == Some(ButtonEvent::Pressed) {
-            controller.button_pressed(water_ok);
+            controller.button_pressed();
         }
 
-        let outputs = controller.tick(water_ok);
+        let mut send_status = last_sent.elapsed() >= STATUS_INTERVAL;
+        while let Some(message) = radio.receive() {
+            let Message::Command(command) = message else {
+                continue;
+            };
+            // The remote repeats a command until it is acknowledged. Apply it once.
+            if command.seq != last_command {
+                last_command = command.seq;
+                controller.request(if command.on { Mode::On } else { Mode::Off });
+            }
+            send_status = true;
+        }
+
+        let on_time = run_timer.update(&mut controller, boot.elapsed());
+        if on_time >= MAX_ON_TIME {
+            log::info!("Auto-off: on time limit reached");
+        }
+
+        let outputs = controller.tick();
         power.set_level(outputs.power.into())?;
         trigger.set_level(outputs.trigger.into())?;
 
         let status = controller.status();
         if status != last_status {
-            if status.fault && !last_status.fault {
-                log::warn!("Fault: water low, atomizer off. Refill, then press the button.");
-            } else if !status.fault && last_status.fault {
-                log::info!("Fault cleared");
-            }
             if status.target != last_status.target {
                 log::info!("Target: {}", status.target);
             }
@@ -86,6 +101,16 @@ fn main() -> anyhow::Result<()> {
                 log::info!("Board: {}", status.board);
             }
             last_status = status;
+            send_status = true;
+        }
+
+        if send_status {
+            radio.send(Message::Status(Status {
+                ack: last_command,
+                mode: status.target,
+                on_secs: on_time.as_secs() as u32,
+            }));
+            last_sent = Instant::now();
         }
 
         // Sleeping yields to the scheduler so the watchdog won't trigger

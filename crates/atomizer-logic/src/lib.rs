@@ -9,14 +9,12 @@
 //! from the known state after power-up. To turn off it cuts power instead of pressing,
 //! which is instant and always correct.
 //!
-//! A low water level is a hard interlock: running the transducer dry destroys it.
-//! The controller cuts power and latches a fault until water is back *and* the user presses
-//! the button to acknowledge.
-//!
-//! Everything is measured in frames (calls to [`Controller::tick`]) so the logic has no clock.
+//! Trigger timing is measured in frames (calls to [`Controller::tick`]) so the logic has no clock.
+//! [`RunTimer`] needs real time, which the caller passes in.
 #![cfg_attr(not(test), no_std)]
 
 use core::fmt;
+use core::time::Duration;
 
 /// Atomizer board mode, in the order its push button cycles through them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -84,8 +82,6 @@ pub struct Status {
     pub target: Mode,
     /// Mode the board is believed to be in.
     pub board: Mode,
-    /// Water ran low; stays set until acknowledged.
-    pub fault: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -101,7 +97,6 @@ pub struct Controller {
     timing: Timing,
     target: Mode,
     board: Mode,
-    fault: bool,
     power: bool,
     phase: Phase,
 }
@@ -112,7 +107,6 @@ impl Controller {
             timing,
             target: Mode::Off,
             board: Mode::Off,
-            fault: false,
             power: false,
             phase: Phase::Idle,
         }
@@ -122,38 +116,21 @@ impl Controller {
         Status {
             target: self.target,
             board: self.board,
-            fault: self.fault,
         }
     }
 
-    /// Ask for a specific mode (e.g. from MQTT or a humidistat). Ignored while faulted.
+    /// Ask for a specific mode (e.g. from the remote or a humidistat).
     pub fn request(&mut self, mode: Mode) {
-        if !self.fault {
-            self.target = mode;
-        }
+        self.target = mode;
     }
 
-    /// User pressed the control button: acknowledges a fault if water is back,
-    /// otherwise steps the target mode `Off -> On -> Timed -> Off`.
-    pub fn button_pressed(&mut self, water_ok: bool) {
-        if self.fault {
-            if water_ok {
-                self.fault = false;
-            }
-            return;
-        }
+    /// User pressed the control button: steps the target mode `Off -> On -> Timed -> Off`.
+    pub fn button_pressed(&mut self) {
         self.target = self.target.next();
     }
 
-    /// Advance one frame. `water_ok` is the debounced water level.
-    pub fn tick(&mut self, water_ok: bool) -> Outputs {
-        if !water_ok {
-            self.fault = true;
-        }
-        if self.fault {
-            self.target = Mode::Off;
-        }
-
+    /// Advance one frame.
+    pub fn tick(&mut self) -> Outputs {
         if self.target == Mode::Off {
             self.cut_power();
             return self.outputs();
@@ -199,6 +176,35 @@ impl Controller {
     }
 }
 
+/// Measures how long the mist has been on, and turns it off at a limit.
+#[derive(Debug, Clone)]
+pub struct RunTimer {
+    limit: Duration,
+    started: Option<Duration>,
+}
+
+impl RunTimer {
+    pub const fn new(limit: Duration) -> Self {
+        Self {
+            limit,
+            started: None,
+        }
+    }
+
+    /// Call every frame with the time since boot. Returns the on duration, zero while off.
+    pub fn update(&mut self, controller: &mut Controller, now: Duration) -> Duration {
+        if controller.status().board == Mode::Off {
+            self.started = None;
+            return Duration::ZERO;
+        }
+        let on_time = now.saturating_sub(*self.started.get_or_insert(now));
+        if on_time >= self.limit {
+            controller.request(Mode::Off);
+        }
+        on_time
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -210,8 +216,8 @@ mod tests {
     };
 
     /// Tick `frames` times, returning the outputs of each frame.
-    fn run(c: &mut Controller, water_ok: bool, frames: usize) -> Vec<Outputs> {
-        (0..frames).map(|_| c.tick(water_ok)).collect()
+    fn run(c: &mut Controller, frames: usize) -> Vec<Outputs> {
+        (0..frames).map(|_| c.tick()).collect()
     }
 
     fn presses(outputs: &[Outputs]) -> usize {
@@ -233,14 +239,14 @@ mod tests {
     #[test]
     fn starts_off_with_power_cut() {
         let mut c = Controller::new(TIMING);
-        assert_eq!(c.tick(true), Outputs::default());
+        assert_eq!(c.tick(), Outputs::default());
     }
 
     #[test]
     fn turning_on_powers_up_settles_then_presses_once() {
         let mut c = Controller::new(TIMING);
-        c.button_pressed(true);
-        let out = run(&mut c, true, 20);
+        c.button_pressed();
+        let out = run(&mut c, 20);
         assert!(out.iter().all(|o| o.power));
         assert!(
             out[..4].iter().all(|o| !o.trigger),
@@ -254,7 +260,7 @@ mod tests {
     fn press_lasts_press_frames() {
         let mut c = Controller::new(TIMING);
         c.request(Mode::On);
-        let out = run(&mut c, true, 20);
+        let out = run(&mut c, 20);
         assert_eq!(out.iter().filter(|o| o.trigger).count(), 2);
     }
 
@@ -262,7 +268,7 @@ mod tests {
     fn timed_mode_needs_two_presses_with_gap() {
         let mut c = Controller::new(TIMING);
         c.request(Mode::Timed);
-        let out = run(&mut c, true, 30);
+        let out = run(&mut c, 30);
         assert_eq!(presses(&out), 2);
         assert_eq!(c.status().board, Mode::Timed);
     }
@@ -271,10 +277,10 @@ mod tests {
     fn stepping_on_to_timed_presses_once_more() {
         let mut c = Controller::new(TIMING);
         c.request(Mode::On);
-        run(&mut c, true, 20);
-        c.button_pressed(true);
+        run(&mut c, 20);
+        c.button_pressed();
         assert_eq!(c.status().target, Mode::Timed);
-        let out = run(&mut c, true, 20);
+        let out = run(&mut c, 20);
         assert_eq!(presses(&out), 1);
         assert_eq!(c.status().board, Mode::Timed);
     }
@@ -283,44 +289,33 @@ mod tests {
     fn off_cuts_power_immediately() {
         let mut c = Controller::new(TIMING);
         c.request(Mode::Timed);
-        run(&mut c, true, 30);
-        c.button_pressed(true);
-        assert_eq!(c.tick(true), Outputs::default());
+        run(&mut c, 30);
+        c.button_pressed();
+        assert_eq!(c.tick(), Outputs::default());
         assert_eq!(c.status().board, Mode::Off);
     }
 
     #[test]
-    fn low_water_cuts_power_and_latches_fault() {
+    fn run_timer_measures_and_stops_at_limit() {
+        let secs = Duration::from_secs;
         let mut c = Controller::new(TIMING);
-        c.request(Mode::On);
-        run(&mut c, true, 20);
-        assert_eq!(c.tick(false), Outputs::default());
-        assert!(c.status().fault);
+        let mut timer = RunTimer::new(secs(60));
+        assert_eq!(timer.update(&mut c, secs(5)), Duration::ZERO);
 
-        // Water back is not enough on its own
-        assert_eq!(c.tick(true), Outputs::default());
         c.request(Mode::On);
-        assert_eq!(c.tick(true), Outputs::default());
-        assert_eq!(c.status().target, Mode::Off);
-    }
+        run(&mut c, 20);
+        assert_eq!(timer.update(&mut c, secs(10)), Duration::ZERO);
+        assert_eq!(timer.update(&mut c, secs(69)), secs(59));
+        assert_eq!(c.status().target, Mode::On);
 
-    #[test]
-    fn fault_needs_water_before_acknowledge() {
-        let mut c = Controller::new(TIMING);
-        c.tick(false);
-        c.button_pressed(false);
-        assert!(c.status().fault, "acknowledge ignored while water is low");
-        c.button_pressed(true);
-        assert!(!c.status().fault);
-        assert_eq!(c.status().target, Mode::Off, "acknowledge does not turn on");
-    }
+        assert_eq!(timer.update(&mut c, secs(70)), secs(60));
+        assert_eq!(c.tick(), Outputs::default());
+        assert_eq!(timer.update(&mut c, secs(71)), Duration::ZERO);
 
-    #[test]
-    fn water_loss_mid_press_releases_trigger() {
-        let mut c = Controller::new(TIMING);
+        // The next run starts from zero
         c.request(Mode::On);
-        let out = run(&mut c, true, 6);
-        assert!(out.last().unwrap().trigger);
-        assert_eq!(c.tick(false), Outputs::default());
+        run(&mut c, 20);
+        assert_eq!(timer.update(&mut c, secs(100)), Duration::ZERO);
+        assert_eq!(c.status().target, Mode::On);
     }
 }

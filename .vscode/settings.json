@@ -3,6 +3,7 @@
     "rust-analyzer.linkedProjects": [
         "crates/Cargo.toml",
         "projects/atomizer/Cargo.toml",
+        "projects/atomizer_remote/Cargo.toml",
         "projects/blinky/Cargo.toml",
         "projects/oled_display/Cargo.toml",
         "projects/stoplight_button/Cargo.toml"
