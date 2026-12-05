@@ -10,7 +10,7 @@ mod radio;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use atomizer_link::{Message, Status};
+use atomizer_link::{Message, Status, MAX_ON_TIME};
 use atomizer_logic::{Controller, Mode, RunTimer, Timing};
 use debounce::{ButtonEvent, Debouncer};
 use esp_idf_svc::{
@@ -31,8 +31,6 @@ const TIMING: Timing = Timing {
     settle_frames: 50, // 500ms for the board to boot after power-on
 };
 
-/// Each run ends after this long, even if the remote is gone.
-const MAX_ON_TIME: Duration = Duration::from_secs(30 * 60);
 /// The total on time is stored this often while the mist is on, because unplugging is the usual way to
 /// turn it off. Flash wear is no concern: the storage spreads its writes.
 const SAVE_INTERVAL_SECS: u32 = 5;
@@ -103,9 +101,6 @@ fn main() -> anyhow::Result<()> {
         }
 
         run_timer.update(&mut controller, boot.elapsed());
-        if run_timer.run >= MAX_ON_TIME {
-            log::info!("Auto-off: on time limit reached");
-        }
 
         let outputs = controller.tick();
         power.set_level(outputs.power.into())?;

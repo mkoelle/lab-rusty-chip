@@ -176,13 +176,11 @@ impl Controller {
     }
 }
 
-/// Adds up how long the mist has been on, and ends any single run at a limit.
+/// Adds up how long the mist has been on, and keeps it off once the limit is reached.
 #[derive(Debug, Clone)]
 pub struct RunTimer {
     limit: Duration,
     last_update: Duration,
-    /// Length of the current run, zero while off.
-    pub run: Duration,
     /// On time of all runs together. Set it to zero after refilling.
     pub total: Duration,
 }
@@ -193,22 +191,18 @@ impl RunTimer {
         Self {
             limit,
             last_update: Duration::ZERO,
-            run: Duration::ZERO,
             total,
         }
     }
 
-    /// Call every frame with the time since boot.
+    /// Call every frame, before [`Controller::tick`], with the time since boot.
     pub fn update(&mut self, controller: &mut Controller, now: Duration) {
         let elapsed = now.saturating_sub(self.last_update);
         self.last_update = now;
-        if controller.status().board == Mode::Off {
-            self.run = Duration::ZERO;
-            return;
+        if controller.status().board != Mode::Off {
+            self.total += elapsed;
         }
-        self.run += elapsed;
-        self.total += elapsed;
-        if self.run >= self.limit {
+        if self.total >= self.limit {
             controller.request(Mode::Off);
         }
     }
@@ -305,29 +299,30 @@ mod tests {
     }
 
     #[test]
-    fn run_timer_adds_up_runs_and_stops_each_at_limit() {
+    fn run_timer_adds_up_runs_and_blocks_at_limit() {
         let secs = Duration::from_secs;
         let mut c = Controller::new(TIMING);
-        let mut timer = RunTimer::new(secs(60), secs(100));
-        timer.update(&mut c, secs(10));
-        assert_eq!((timer.run, timer.total), (secs(0), secs(100)));
+        let mut timer = RunTimer::new(secs(60), secs(10));
+        timer.update(&mut c, secs(100));
+        assert_eq!(timer.total, secs(10), "off time doesn't count");
 
         c.request(Mode::On);
         run(&mut c, 20);
-        timer.update(&mut c, secs(69));
-        assert_eq!((timer.run, timer.total), (secs(59), secs(159)));
+        timer.update(&mut c, secs(149));
+        assert_eq!(timer.total, secs(59));
         assert_eq!(c.status().target, Mode::On);
 
-        timer.update(&mut c, secs(70));
+        timer.update(&mut c, secs(150));
         assert_eq!(c.tick(), Outputs::default());
-        timer.update(&mut c, secs(90));
-        assert_eq!((timer.run, timer.total), (secs(0), secs(160)));
 
-        // The next run starts from zero, the total goes on
+        // Stays off until the total is reset
         c.request(Mode::On);
-        run(&mut c, 20);
-        timer.update(&mut c, secs(95));
-        assert_eq!((timer.run, timer.total), (secs(5), secs(165)));
-        assert_eq!(c.status().target, Mode::On);
+        timer.update(&mut c, secs(160));
+        assert_eq!(c.tick(), Outputs::default());
+
+        timer.total = Duration::ZERO;
+        c.request(Mode::On);
+        timer.update(&mut c, secs(170));
+        assert!(c.tick().power);
     }
 }

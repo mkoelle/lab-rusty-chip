@@ -11,9 +11,9 @@ The board doesn't report which mode it is in, so the firmware works it out:
 - **Turning off:** cut the power. This is instant and always leaves the board in a known state.
 - **On time:** the controller adds up the time of all runs and remembers it when unpowered.
   Reset it with the remote after refilling.
-- **Auto-off:** each run stops after 30 minutes, even if the remote is out of range. Change `MAX_ON_TIME` in `main.rs`.
-  Nothing monitors the water level, and running the discs dry destroys them.
-  Set `MAX_ON_TIME` shorter than a full tank lasts.
+- **Run-dry protection:** after 70 minutes of on time the mist turns off and stays off until you reset the time.
+  Running the discs dry destroys them, and nothing measures the water, so always refill both bottles before resetting.
+  If you change the bottles, change `MAX_ON_TIME` in [`crates/atomizer-link`](../../crates/atomizer-link/src/lib.rs) and flash both boards.
 
 All of this logic lives in [`crates/atomizer-logic`](../../crates/atomizer-logic/src/lib.rs) and is unit-tested on the host (`mise run test`).
 

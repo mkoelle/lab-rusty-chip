@@ -18,6 +18,10 @@ pub const PAIR_ID: u32 = 0x4D49_5354;
 /// Wi-Fi channel both boards use.
 pub const CHANNEL: u8 = 1;
 
+/// Run-dry protection: the mist stays off after this much on time, until the time is reset.
+/// 35 minutes used about a third of a 3.4 oz bottle, so this leaves about a third.
+pub const MAX_ON_TIME: Duration = Duration::from_secs(70 * 60);
+
 /// How often the remote repeats a command that has not been acknowledged.
 const RESEND_INTERVAL: Duration = Duration::from_millis(100);
 /// Give up on a command after this long, so it can't take effect as a surprise much later.
@@ -232,10 +236,15 @@ impl Remote {
             Mode::Timed => "MIST TIMED",
         };
         let s = status.on_secs;
+        let (title, hint) = if u64::from(s) >= MAX_ON_TIME.as_secs() {
+            ("REFILL", "Then hold button 3 s")
+        } else {
+            (mode, "Link OK")
+        };
         [
-            mode.into(),
+            title.into(),
             format!("{:02}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60),
-            "Link OK".into(),
+            hint.into(),
         ]
     }
 
@@ -426,5 +435,9 @@ mod tests {
         r.status_received(on, ms(0));
         assert_eq!(r.lines(ms(0)), ["MIST ON", "01:02:34", "Link OK"]);
         assert_eq!(r.lines(ms(3000))[0], "NO LINK");
+
+        let on_secs = MAX_ON_TIME.as_secs() as u32;
+        r.status_received(Status { on_secs, ..OFF }, ms(4000));
+        assert_eq!(r.lines(ms(4000))[0], "REFILL");
     }
 }

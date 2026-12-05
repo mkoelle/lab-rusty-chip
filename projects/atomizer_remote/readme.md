@@ -14,6 +14,7 @@ Link OK
   While the mist is on, holding only turns it off.
 - **Time:** how long the mist has been on in total since the last reset.
   The controller keeps the time, so restarting either board doesn't lose it.
+- **REFILL:** the on time limit is reached. Refill both bottles, then hold the button for 3 seconds.
 - **NO LINK:** nothing heard from the controller for 3 seconds.
   The button still works, and the screen shows the state you asked for.
   After 2 seconds it shows `No reply` and stops trying, so the mist can't turn on by surprise later.
