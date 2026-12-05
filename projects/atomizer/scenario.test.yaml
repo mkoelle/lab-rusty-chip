@@ -1,5 +1,5 @@
 # Wokwi scenario test: `mise run test-sim atomizer` locally, or the wokwi job in CI.
-# mode_btn = GPIO19; board power LED = GPIO26 (MOSFET gate); trigger LED = GPIO27 (optocoupler).
+# mode_btn = GPIO19; board power LED = GPIO26 (relay or MOSFET); trigger LED = GPIO27 (2N7000).
 # Each press is held until its message appears: text printed during a `delay` is missed by the next `wait-serial`.
 name: Atomizer mode cycle
 version: 1

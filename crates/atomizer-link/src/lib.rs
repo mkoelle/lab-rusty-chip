@@ -22,6 +22,8 @@ pub const CHANNEL: u8 = 1;
 const RESEND_INTERVAL: Duration = Duration::from_millis(100);
 /// Give up on a command after this long, so it can't take effect as a surprise much later.
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(2);
+/// Holding the button this long resets the on time.
+const HOLD_TO_RESET: Duration = Duration::from_secs(3);
 /// Without a status for this long, the link counts as lost.
 const LINK_TIMEOUT: Duration = Duration::from_secs(3);
 
@@ -34,6 +36,8 @@ const KIND_STATUS: u8 = 2;
 pub struct Command {
     pub seq: u32,
     pub on: bool,
+    /// Set the on time back to zero.
+    pub reset: bool,
 }
 
 /// Controller to remote.
@@ -42,7 +46,7 @@ pub struct Status {
     /// `seq` of the last command the controller received.
     pub ack: u32,
     pub mode: Mode,
-    /// How long the mist has been on.
+    /// How long the mist has been on in total since the last reset.
     pub on_secs: u32,
 }
 
@@ -54,9 +58,10 @@ pub enum Message {
 
 impl Message {
     /// Layout: pair ID (4 bytes), kind (1), sequence number (4), mode (1), seconds (4).
+    /// A command uses the seconds as its reset flag.
     pub fn encode(&self) -> [u8; MESSAGE_LEN] {
         let (kind, seq, mode, secs) = match *self {
-            Message::Command(c) => (KIND_COMMAND, c.seq, u8::from(c.on), 0),
+            Message::Command(c) => (KIND_COMMAND, c.seq, u8::from(c.on), u32::from(c.reset)),
             Message::Status(s) => {
                 let mode = match s.mode {
                     Mode::Off => 0,
@@ -95,6 +100,7 @@ impl Message {
             KIND_COMMAND => Some(Message::Command(Command {
                 seq,
                 on: mode != Mode::Off,
+                reset: read_u32(10) != 0,
             })),
             KIND_STATUS => Some(Message::Status(Status {
                 ack: seq,
@@ -119,6 +125,8 @@ pub struct Remote {
     seq: u32,
     pending: Option<Pending>,
     status: Option<(Status, Duration)>,
+    /// When the button went down, until it is released or the hold has taken effect.
+    pressed_at: Option<Duration>,
 }
 
 impl Remote {
@@ -128,20 +136,39 @@ impl Remote {
             seq: first_seq,
             pending: None,
             status: None,
+            pressed_at: None,
         }
     }
 
-    /// Turn the mist on if it is off, and off otherwise. Without a link, always ask for off.
     pub fn button_pressed(&mut self, now: Duration) {
-        let on = self
-            .current_status(now)
-            .is_some_and(|s| match self.pending {
-                Some(p) => !p.command.on,
-                None => s.mode == Mode::Off,
-            });
+        self.pressed_at = Some(now);
+    }
+
+    /// A short press takes effect on release, because it could still become a hold until then.
+    pub fn button_released(&mut self, now: Duration) {
+        if self.pressed_at.take().is_some() {
+            self.toggle(now);
+        }
+    }
+
+    /// Ask for the opposite of the last state asked for, or of the last state reported.
+    fn toggle(&mut self, now: Duration) {
+        let on = match (self.pending, self.status) {
+            (Some(p), _) => !p.command.on,
+            (None, Some((status, _))) => status.mode == Mode::Off,
+            (None, None) => true,
+        };
+        self.request(on, false, now);
+    }
+
+    fn request(&mut self, on: bool, reset: bool, now: Duration) {
         self.seq = self.seq.wrapping_add(1);
         self.pending = Some(Pending {
-            command: Command { seq: self.seq, on },
+            command: Command {
+                seq: self.seq,
+                on,
+                reset,
+            },
             next_send: now,
             give_up: now + COMMAND_TIMEOUT,
         });
@@ -149,19 +176,28 @@ impl Remote {
 
     pub fn status_received(&mut self, status: Status, now: Duration) {
         self.status = Some((status, now));
-        if self.pending.is_some_and(|p| p.command.seq == status.ack) {
+        if self
+            .pending
+            .is_some_and(|p| p.command.seq == status.ack || now >= p.give_up)
+        {
             self.pending = None;
         }
     }
 
     /// Call every frame. Returns a command when one is due to be sent.
     pub fn poll(&mut self, now: Duration) -> Option<Command> {
-        let pending = self.pending.as_mut()?;
-        if now >= pending.give_up {
-            self.pending = None;
-            return None;
+        if self
+            .pressed_at
+            .is_some_and(|at| now.saturating_sub(at) >= HOLD_TO_RESET)
+        {
+            self.pressed_at = None;
+            // While the mist is on, holding only turns it off, so a squeezed remote can't reset the time
+            let is_off = self.status.is_some_and(|(s, _)| s.mode == Mode::Off);
+            self.request(false, is_off, now);
         }
-        if now < pending.next_send {
+        let pending = self.pending.as_mut()?;
+        // An expired command is kept only so the display can show it
+        if now >= pending.give_up || now < pending.next_send {
             return None;
         }
         pending.next_send = now + RESEND_INTERVAL;
@@ -171,7 +207,24 @@ impl Remote {
     /// Text for a three-line display, at most 21 characters wide.
     pub fn lines(&self, now: Duration) -> [String; 3] {
         let Some(status) = self.current_status(now) else {
-            return ["NO LINK".into(), String::new(), String::new()];
+            let (wanted, progress) = match self.pending {
+                Some(p) => (
+                    if p.command.reset {
+                        "Wanted: RESET"
+                    } else if p.command.on {
+                        "Wanted: ON"
+                    } else {
+                        "Wanted: OFF"
+                    },
+                    if now < p.give_up {
+                        "Sending..."
+                    } else {
+                        "No reply"
+                    },
+                ),
+                None => ("", ""),
+            };
+            return ["NO LINK".into(), wanted.into(), progress.into()];
         };
         let mode = match status.mode {
             Mode::Off => "MIST OFF",
@@ -211,10 +264,15 @@ mod tests {
     #[test]
     fn messages_survive_the_round_trip() {
         for message in [
-            Message::Command(Command { seq: 7, on: true }),
+            Message::Command(Command {
+                seq: 7,
+                on: true,
+                reset: false,
+            }),
             Message::Command(Command {
                 seq: u32::MAX,
                 on: false,
+                reset: true,
             }),
             Message::Status(Status {
                 ack: 9,
@@ -240,8 +298,9 @@ mod tests {
     fn button_asks_for_the_opposite_state() {
         let mut r = Remote::new(100);
         r.status_received(OFF, ms(0));
-        r.button_pressed(ms(0));
-        assert_eq!(r.poll(ms(0)), Some(Command { seq: 101, on: true }));
+        r.toggle(ms(0));
+        let command = r.poll(ms(0)).unwrap();
+        assert_eq!((command.seq, command.on), (101, true));
 
         let on = Status {
             ack: 101,
@@ -249,30 +308,53 @@ mod tests {
             ..OFF
         };
         r.status_received(on, ms(50));
-        r.button_pressed(ms(60));
-        assert_eq!(
-            r.poll(ms(60)),
-            Some(Command {
-                seq: 102,
-                on: false
-            })
-        );
+        r.toggle(ms(500));
+        let command = r.poll(ms(500)).unwrap();
+        assert_eq!((command.seq, command.on), (102, false));
     }
 
     #[test]
     fn second_press_before_acknowledge_reverses_the_first() {
         let mut r = Remote::new(0);
         r.status_received(OFF, ms(0));
+        r.toggle(ms(0));
+        r.toggle(ms(500));
+        let command = r.poll(ms(500)).unwrap();
+        assert_eq!((command.on, command.reset), (false, false));
+    }
+
+    #[test]
+    fn short_press_toggles_on_release() {
+        let mut r = Remote::new(0);
+        r.status_received(OFF, ms(0));
         r.button_pressed(ms(0));
-        r.button_pressed(ms(10));
-        assert_eq!(r.poll(ms(10)), Some(Command { seq: 2, on: false }));
+        assert_eq!(r.poll(ms(2900)), None);
+        r.button_released(ms(2950));
+        let command = r.poll(ms(2950)).unwrap();
+        assert_eq!((command.on, command.reset), (true, false));
+    }
+
+    #[test]
+    fn holding_resets_only_while_off() {
+        for (mode, reset) in [(Mode::Off, true), (Mode::On, false)] {
+            let mut r = Remote::new(0);
+            r.status_received(Status { mode, ..OFF }, ms(0));
+            r.button_pressed(ms(0));
+            let command = r.poll(ms(3000)).unwrap();
+            assert_eq!((command.on, command.reset), (false, reset));
+
+            // Letting go afterwards does nothing
+            r.status_received(Status { ack: 1, ..OFF }, ms(3100));
+            r.button_released(ms(3500));
+            assert_eq!(r.poll(ms(3500)), None);
+        }
     }
 
     #[test]
     fn command_repeats_until_acknowledged() {
         let mut r = Remote::new(0);
         r.status_received(OFF, ms(0));
-        r.button_pressed(ms(0));
+        r.toggle(ms(0));
         assert!(r.poll(ms(0)).is_some());
         assert!(r.poll(ms(50)).is_none());
         assert!(r.poll(ms(100)).is_some());
@@ -290,19 +372,45 @@ mod tests {
     #[test]
     fn unacknowledged_command_is_dropped() {
         let mut r = Remote::new(0);
-        r.button_pressed(ms(0));
+        r.toggle(ms(0));
         assert!(r.poll(ms(1900)).is_some());
         assert!(r.poll(ms(2000)).is_none());
         assert!(r.poll(ms(3000)).is_none());
     }
 
     #[test]
-    fn without_link_every_press_asks_for_off() {
+    fn without_link_display_shows_wanted_state() {
         let mut r = Remote::new(0);
-        for _ in 0..2 {
-            r.button_pressed(ms(0));
-            assert!(!r.poll(ms(0)).unwrap().on);
-        }
+        r.toggle(ms(0));
+        assert_eq!(r.lines(ms(0)), ["NO LINK", "Wanted: ON", "Sending..."]);
+        assert_eq!(r.lines(ms(2000)), ["NO LINK", "Wanted: ON", "No reply"]);
+
+        r.toggle(ms(5000));
+        assert_eq!(r.lines(ms(5000))[1], "Wanted: OFF");
+        assert!(!r.poll(ms(5000)).unwrap().on);
+    }
+
+    #[test]
+    fn returning_link_replaces_expired_wanted_state() {
+        let mut r = Remote::new(0);
+        r.toggle(ms(0));
+        r.status_received(OFF, ms(5000));
+        assert_eq!(r.lines(ms(5000))[0], "MIST OFF");
+        assert!(r.poll(ms(5000)).is_none(), "old command is not sent late");
+        r.toggle(ms(5000));
+        assert!(r.poll(ms(5000)).unwrap().on);
+    }
+
+    #[test]
+    fn first_press_after_losing_link_asks_for_the_opposite() {
+        let mut r = Remote::new(0);
+        let on = Status {
+            mode: Mode::On,
+            ..OFF
+        };
+        r.status_received(on, ms(0));
+        r.toggle(ms(10_000));
+        assert!(!r.poll(ms(10_000)).unwrap().on);
     }
 
     #[test]

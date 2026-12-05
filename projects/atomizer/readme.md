@@ -9,7 +9,9 @@ The board doesn't report which mode it is in, so the firmware works it out:
 
 - **Turning on:** power the board (it always boots in Off), wait for it to settle, then press the trigger 1 time for On or 2 times for Timed.
 - **Turning off:** cut the power. This is instant and always leaves the board in a known state.
-- **Auto-off:** the mist stops after 30 minutes, even if the remote is out of range. Change `MAX_ON_TIME` in `main.rs`.
+- **On time:** the controller adds up the time of all runs and remembers it when unpowered.
+  Reset it with the remote after refilling.
+- **Auto-off:** each run stops after 30 minutes, even if the remote is out of range. Change `MAX_ON_TIME` in `main.rs`.
   Nothing monitors the water level, and running the discs dry destroys them.
   Set `MAX_ON_TIME` shorter than a full tank lasts.
 
@@ -23,30 +25,51 @@ All of this logic lives in [`crates/atomizer-logic`](../../crates/atomizer-logic
 
 ## Wiring
 
+One 5V USB battery powers the ESP32 and the mist boards. A relay switches the mist boards' **ground**.
+
 | ESP32 | Goes to | Notes |
 |---|---|---|
-| GPIO26 | MOSFET gate (through 100Ω) | Logic-level N-MOSFET (e.g. AO3400) switches the board's **ground**. Add a 10k resistor from gate to GND so the board stays off while the ESP32 boots. |
-| GPIO27 | Optocoupler LED anode (through 330Ω) | PC817 or similar. Cathode to GND. The optocoupler's transistor goes across the board's trigger pads. |
+| GPIO26 | Relay module IN | 3V relay module with its jumper on H. VCC goes to 3V3 and GND to GND. |
+| GPIO27 | 2N7000 gate | Add a 10k resistor from gate to GND, so the transistor stays off while the ESP32 boots. |
 | GPIO19 | Mode button, other side to GND | Internal pull-up. |
-| GND | Atomizer supply GND | Common ground with the 5V atomizer supply. |
+| GND | Battery black | |
+| VIN (5V on some boards) | Battery red | Unplug this wire before connecting the ESP32 to a computer. |
+
+| Mist board | Goes to |
+|---|---|
+| Red (5V) | Battery red |
+| Brown (ground) | Relay NO. Relay COM goes to battery black. |
+| Orange (button, signal side) | 2N7000 drain. The source goes to ESP32 GND. |
+| Yellow (button, ground side) | Nothing. Tape the end. |
+
+Never connect brown, or the ground side of a button, to the ESP32 or battery ground. The mist would never turn off.
+
+2N7000 legs, flat side facing you, left to right: source, gate, drain.
+
+### Using a MOSFET instead of the relay
+
+An IRF3708 replaces the relay without firmware changes.
+Its legs, label facing you, left to right: gate, drain, source.
+
+- Gate to GPIO26 through 100Ω, plus 10k from GPIO26 to GND
+- Drain to brown
+- Source to battery black
 
 ### Before wiring
 
-1. **Measure the trigger pads.** With the board powered, measure the voltage across the button pads and note which pad is +.
-   The optocoupler's collector goes to the + pad and its emitter to the other.
-   If the transistor is in backwards, presses won't register.
-2. **Power the atomizer separately.** It draws about 300–500 mA at 5V.
-   Two boards need about 600–1000 mA, so use a supply rated for at least 2 A.
-   Give them their own 5V supply and never power them from the ESP32's 3.3V pin.
+1. **Find the button's ground side.** With the power off, it beeps against brown on a multimeter.
+   If neither button wire beeps, or both do, the 2N7000 circuit won't work as described.
+2. **Check the battery.** Each mist board draws about 300–500 mA at 5V, so use a battery rated for at least 2 A.
+   Never power the mist boards from the ESP32's 3.3V pin.
 3. **Check the timing.** If presses get missed, increase `press_frames` / `gap_frames` in `main.rs`.
    If the first press after power-on is missed, increase `settle_frames`.
 4. **Find out what "Timed" does.** Run the board in mode 2 with a stopwatch.
    Usually it is either an on/off interval or an auto-off timer.
-5. **Test dry first.** Check the power and trigger switching with the disc out of the water, using LEDs or a multimeter, before adding water.
+5. **Test without water first.** Check the switching with the mist boards unplugged.
 
 ### Two boards in parallel
 
-- Join the two + trigger pads together, and the two other pads together.
+- Join red to red, brown to brown, and the two signal-side button wires.
 - If one board misses a trigger press, the boards get out of step: one mists while the other doesn't.
   Turn the mist off and on again. Cutting the power puts both boards back in Off.
 
@@ -60,7 +83,7 @@ Keep the electronics above the water line, and use drip loops on the cables.
 - **Headless serial output:** `mise run sim atomizer`
 - **Scenario test (mode cycle):** `mise run test-sim atomizer`
 
-To check the MOSFET and optocoupler circuit itself, sketch it in [Falstad CircuitJS](https://www.falstad.com/circuit/).
+To check the transistor circuits themselves, sketch them in [Falstad CircuitJS](https://www.falstad.com/circuit/).
 Wokwi simulates logic levels, not currents.
 
 ## Next steps

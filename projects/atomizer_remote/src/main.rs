@@ -20,11 +20,14 @@ use embedded_graphics::{
     prelude::*,
     text::Text,
 };
-use esp_idf_svc::hal::{
-    gpio::{PinDriver, Pull},
-    i2c::{I2cConfig, I2cDriver},
-    peripherals::Peripherals,
-    units::KiloHertz,
+use esp_idf_svc::{
+    hal::{
+        gpio::{PinDriver, Pull},
+        i2c::{I2cConfig, I2cDriver},
+        peripherals::Peripherals,
+        units::KiloHertz,
+    },
+    nvs::EspDefaultNvsPartition,
 };
 use radio::Radio;
 use ssd1306::{mode::BufferedGraphicsMode, prelude::*, I2CDisplayInterface, Ssd1306};
@@ -51,6 +54,7 @@ fn main() -> anyhow::Result<()> {
 
     let button_pin = PinDriver::input(pins.gpio19, Pull::Up)?;
     let mut button = Debouncer::new(BUTTON_DEBOUNCE_FRAMES);
+    let mut button_ready = false;
 
     let config = I2cConfig::new().baudrate(KiloHertz(400).into());
     let i2c_driver = I2cDriver::new(peripherals.i2c0, pins.gpio21, pins.gpio22, &config)?;
@@ -65,7 +69,7 @@ fn main() -> anyhow::Result<()> {
         .init()
         .map_err(|e| anyhow!("Display init error: {e:?}"))?;
 
-    let radio = Radio::new(peripherals.modem)?;
+    let radio = Radio::new(peripherals.modem, EspDefaultNvsPartition::take()?)?;
     // SAFETY: plain FFI call. Random because the controller ignores a sequence number it just saw.
     let mut remote = Remote::new(unsafe { esp_idf_svc::sys::esp_random() });
     let boot = Instant::now();
@@ -75,8 +79,12 @@ fn main() -> anyhow::Result<()> {
     loop {
         let now = boot.elapsed();
 
-        if button.update(button_pin.is_low()) == Some(ButtonEvent::Pressed) {
-            remote.button_pressed(now);
+        // Held since startup means a wiring fault, not a press, so wait for a release first
+        button_ready |= button_pin.is_high();
+        match button.update(button_pin.is_low()) {
+            Some(ButtonEvent::Pressed) if button_ready => remote.button_pressed(now),
+            Some(ButtonEvent::Released) => remote.button_released(now),
+            _ => {}
         }
         while let Some(message) = radio.receive() {
             if let Message::Status(status) = message {

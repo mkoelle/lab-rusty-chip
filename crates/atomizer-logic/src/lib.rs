@@ -1,8 +1,8 @@
 //! Control logic for an ultrasonic atomizer (mist maker) board.
 //!
 //! The board has two inputs the ESP32 drives:
-//! - **power**: switched by a MOSFET. Cutting power always returns the board to [`Mode::Off`].
-//! - **trigger**: the board's push button, pressed through an optocoupler.
+//! - **power**: switched by a relay or MOSFET. Cutting power always returns the board to [`Mode::Off`].
+//! - **trigger**: the board's push button, pressed through a transistor.
 //!   Each press cycles `Off -> On -> Timed -> Off`.
 //!
 //! The board gives no feedback, so [`Controller`] tracks the board's mode by counting presses
@@ -69,9 +69,9 @@ pub struct Timing {
 /// Pin levels to apply this frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Outputs {
-    /// Board power MOSFET on.
+    /// Board power on.
     pub power: bool,
-    /// Trigger optocoupler on (button held down).
+    /// Trigger transistor on (button held down).
     pub trigger: bool,
 }
 
@@ -176,32 +176,41 @@ impl Controller {
     }
 }
 
-/// Measures how long the mist has been on, and turns it off at a limit.
+/// Adds up how long the mist has been on, and ends any single run at a limit.
 #[derive(Debug, Clone)]
 pub struct RunTimer {
     limit: Duration,
-    started: Option<Duration>,
+    last_update: Duration,
+    /// Length of the current run, zero while off.
+    pub run: Duration,
+    /// On time of all runs together. Set it to zero after refilling.
+    pub total: Duration,
 }
 
 impl RunTimer {
-    pub const fn new(limit: Duration) -> Self {
+    /// `total` is the on time to continue counting from.
+    pub const fn new(limit: Duration, total: Duration) -> Self {
         Self {
             limit,
-            started: None,
+            last_update: Duration::ZERO,
+            run: Duration::ZERO,
+            total,
         }
     }
 
-    /// Call every frame with the time since boot. Returns the on duration, zero while off.
-    pub fn update(&mut self, controller: &mut Controller, now: Duration) -> Duration {
+    /// Call every frame with the time since boot.
+    pub fn update(&mut self, controller: &mut Controller, now: Duration) {
+        let elapsed = now.saturating_sub(self.last_update);
+        self.last_update = now;
         if controller.status().board == Mode::Off {
-            self.started = None;
-            return Duration::ZERO;
+            self.run = Duration::ZERO;
+            return;
         }
-        let on_time = now.saturating_sub(*self.started.get_or_insert(now));
-        if on_time >= self.limit {
+        self.run += elapsed;
+        self.total += elapsed;
+        if self.run >= self.limit {
             controller.request(Mode::Off);
         }
-        on_time
     }
 }
 
@@ -296,26 +305,29 @@ mod tests {
     }
 
     #[test]
-    fn run_timer_measures_and_stops_at_limit() {
+    fn run_timer_adds_up_runs_and_stops_each_at_limit() {
         let secs = Duration::from_secs;
         let mut c = Controller::new(TIMING);
-        let mut timer = RunTimer::new(secs(60));
-        assert_eq!(timer.update(&mut c, secs(5)), Duration::ZERO);
+        let mut timer = RunTimer::new(secs(60), secs(100));
+        timer.update(&mut c, secs(10));
+        assert_eq!((timer.run, timer.total), (secs(0), secs(100)));
 
         c.request(Mode::On);
         run(&mut c, 20);
-        assert_eq!(timer.update(&mut c, secs(10)), Duration::ZERO);
-        assert_eq!(timer.update(&mut c, secs(69)), secs(59));
+        timer.update(&mut c, secs(69));
+        assert_eq!((timer.run, timer.total), (secs(59), secs(159)));
         assert_eq!(c.status().target, Mode::On);
 
-        assert_eq!(timer.update(&mut c, secs(70)), secs(60));
+        timer.update(&mut c, secs(70));
         assert_eq!(c.tick(), Outputs::default());
-        assert_eq!(timer.update(&mut c, secs(71)), Duration::ZERO);
+        timer.update(&mut c, secs(90));
+        assert_eq!((timer.run, timer.total), (secs(0), secs(160)));
 
-        // The next run starts from zero
+        // The next run starts from zero, the total goes on
         c.request(Mode::On);
         run(&mut c, 20);
-        assert_eq!(timer.update(&mut c, secs(100)), Duration::ZERO);
+        timer.update(&mut c, secs(95));
+        assert_eq!((timer.run, timer.total), (secs(5), secs(165)));
         assert_eq!(c.status().target, Mode::On);
     }
 }

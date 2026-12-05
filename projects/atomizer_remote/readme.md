@@ -10,8 +10,13 @@ Link OK
 ```
 
 - **Button:** turns the mist on if it is off, and off if it is on.
-- **Time:** how long the mist has been on. The controller keeps the time, so restarting the remote doesn't lose it.
-- **NO LINK:** nothing heard from the controller for 3 seconds. The button then only asks for off.
+- **Hold for 3 seconds while the mist is off:** sets the time back to zero. Do this after refilling.
+  While the mist is on, holding only turns it off.
+- **Time:** how long the mist has been on in total since the last reset.
+  The controller keeps the time, so restarting either board doesn't lose it.
+- **NO LINK:** nothing heard from the controller for 3 seconds.
+  The button still works, and the screen shows the state you asked for.
+  After 2 seconds it shows `No reply` and stops trying, so the mist can't turn on by surprise later.
 
 ## Setup
 

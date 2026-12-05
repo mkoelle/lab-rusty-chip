@@ -1,8 +1,8 @@
 //! Ultrasonic atomizer controller. Takes commands from its own button and from `atomizer_remote`.
 //!
 //! Wiring (see readme.md in this folder):
-//! - GPIO26 -> MOSFET gate, switches the atomizer board's power (10k pull-down keeps it off at boot)
-//! - GPIO27 -> optocoupler LED, "presses" the board's trigger button
+//! - GPIO26 -> relay module or MOSFET gate, switches the atomizer board's power
+//! - GPIO27 -> 2N7000 gate, "presses" the board's trigger button
 //! - GPIO19 <- mode button to GND (internal pull-up)
 
 mod radio;
@@ -13,9 +13,12 @@ use std::time::{Duration, Instant};
 use atomizer_link::{Message, Status};
 use atomizer_logic::{Controller, Mode, RunTimer, Timing};
 use debounce::{ButtonEvent, Debouncer};
-use esp_idf_svc::hal::{
-    gpio::{PinDriver, Pull},
-    peripherals::Peripherals,
+use esp_idf_svc::{
+    hal::{
+        gpio::{PinDriver, Pull},
+        peripherals::Peripherals,
+    },
+    nvs::{EspDefaultNvsPartition, EspNvs},
 };
 use radio::Radio;
 
@@ -28,8 +31,13 @@ const TIMING: Timing = Timing {
     settle_frames: 50, // 500ms for the board to boot after power-on
 };
 
-/// The mist turns itself off after this long, even if the remote is gone.
+/// Each run ends after this long, even if the remote is gone.
 const MAX_ON_TIME: Duration = Duration::from_secs(30 * 60);
+/// The total on time is stored this often while the mist is on, because unplugging is the usual way to
+/// turn it off. Flash wear is no concern: the storage spreads its writes.
+const SAVE_INTERVAL_SECS: u32 = 5;
+/// Storage key for the total on time.
+const ON_SECS_KEY: &str = "on_secs";
 /// How often the remote gets an update when nothing changes.
 const STATUS_INTERVAL: Duration = Duration::from_millis(500);
 
@@ -54,19 +62,26 @@ fn main() -> anyhow::Result<()> {
     let mode_pin = PinDriver::input(pins.gpio19, Pull::Up)?;
 
     let mut mode_button = Debouncer::new(BUTTON_DEBOUNCE_FRAMES);
+    let mut button_ready = false;
 
-    let radio = Radio::new(peripherals.modem)?;
+    let nvs = EspDefaultNvsPartition::take()?;
+    let storage = EspNvs::new(nvs.clone(), "atomizer", true)?;
+    let mut saved_secs = storage.get_u32(ON_SECS_KEY)?.unwrap_or(0);
+
+    let radio = Radio::new(peripherals.modem, nvs)?;
     let mut last_command = 0;
     let mut last_sent = Instant::now();
 
     let boot = Instant::now();
-    let mut run_timer = RunTimer::new(MAX_ON_TIME);
+    let mut run_timer = RunTimer::new(MAX_ON_TIME, Duration::from_secs(saved_secs.into()));
     let mut controller = Controller::new(TIMING);
     let mut last_status = controller.status();
-    log::info!("Atomizer ready: {last_status:?}");
+    log::info!("Atomizer ready: {last_status:?}, total on time {saved_secs} s");
 
     loop {
-        if mode_button.update(mode_pin.is_low()) == Some(ButtonEvent::Pressed) {
+        // Held since startup means a wiring fault, not a press, so wait for a release first
+        button_ready |= mode_pin.is_high();
+        if mode_button.update(mode_pin.is_low()) == Some(ButtonEvent::Pressed) && button_ready {
             controller.button_pressed();
         }
 
@@ -79,12 +94,16 @@ fn main() -> anyhow::Result<()> {
             if command.seq != last_command {
                 last_command = command.seq;
                 controller.request(if command.on { Mode::On } else { Mode::Off });
+                if command.reset {
+                    log::info!("Total on time reset");
+                    run_timer.total = Duration::ZERO;
+                }
             }
             send_status = true;
         }
 
-        let on_time = run_timer.update(&mut controller, boot.elapsed());
-        if on_time >= MAX_ON_TIME {
+        run_timer.update(&mut controller, boot.elapsed());
+        if run_timer.run >= MAX_ON_TIME {
             log::info!("Auto-off: on time limit reached");
         }
 
@@ -104,11 +123,21 @@ fn main() -> anyhow::Result<()> {
             send_status = true;
         }
 
+        let on_secs = run_timer.total.as_secs() as u32;
+        let save_due = status.board == Mode::Off || on_secs >= saved_secs + SAVE_INTERVAL_SECS;
+        if on_secs != saved_secs && save_due {
+            // Keep going on a storage error, so the mist can still be turned off
+            if let Err(e) = storage.set_u32(ON_SECS_KEY, on_secs) {
+                log::warn!("Saving the on time failed: {e}");
+            }
+            saved_secs = on_secs;
+        }
+
         if send_status {
             radio.send(Message::Status(Status {
                 ack: last_command,
                 mode: status.target,
-                on_secs: on_time.as_secs() as u32,
+                on_secs,
             }));
             last_sent = Instant::now();
         }

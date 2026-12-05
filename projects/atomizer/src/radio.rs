@@ -25,13 +25,9 @@ pub struct Radio {
 }
 
 impl Radio {
-    pub fn new(modem: Modem<'static>) -> Result<Self, EspError> {
+    pub fn new(modem: Modem<'static>, nvs: EspDefaultNvsPartition) -> Result<Self, EspError> {
         // Wi-Fi is started but never joins a network
-        let mut wifi = WifiDriver::new(
-            modem,
-            EspSystemEventLoop::take()?,
-            Some(EspDefaultNvsPartition::take()?),
-        )?;
+        let mut wifi = WifiDriver::new(modem, EspSystemEventLoop::take()?, Some(nvs))?;
         wifi.set_configuration(&Configuration::Client(ClientConfiguration::default()))?;
         wifi.start()?;
         // SAFETY: plain FFI call, Wi-Fi is started
