@@ -19,8 +19,8 @@ pub const PAIR_ID: u32 = 0x4D49_5354;
 pub const CHANNEL: u8 = 1;
 
 /// Run-dry protection: the mist stays off after this much on time, until the time is reset.
-/// 35 minutes used about a third of a 3.4 oz bottle, so this leaves about a third.
-pub const MAX_ON_TIME: Duration = Duration::from_secs(70 * 60);
+/// Tested: 90 minutes still left enough water in a 3.4 oz bottle.
+pub const MAX_ON_TIME: Duration = Duration::from_secs(90 * 60);
 
 /// How often the remote repeats a command that has not been acknowledged.
 const RESEND_INTERVAL: Duration = Duration::from_millis(100);

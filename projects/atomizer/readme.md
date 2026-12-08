@@ -11,7 +11,7 @@ The board doesn't report which mode it is in, so the firmware works it out:
 - **Turning off:** cut the power. This is instant and always leaves the board in a known state.
 - **On time:** the controller adds up the time of all runs and remembers it when unpowered.
   Reset it with the remote after refilling.
-- **Run-dry protection:** after 70 minutes of on time the mist turns off and stays off until you reset the time.
+- **Run-dry protection:** after 90 minutes of on time the mist turns off and stays off until you reset the time.
   Running the discs dry destroys them, and nothing measures the water, so always refill both bottles before resetting.
   If you change the bottles, change `MAX_ON_TIME` in [`crates/atomizer-link`](../../crates/atomizer-link/src/lib.rs) and flash both boards.
 
@@ -25,11 +25,11 @@ All of this logic lives in [`crates/atomizer-logic`](../../crates/atomizer-logic
 
 ## Wiring
 
-One 5V USB battery powers the ESP32 and the mist boards. A relay switches the mist boards' **ground**.
+One 5V USB battery powers the ESP32 and the mist boards. An IRF3708 MOSFET switches the mist boards' **ground**.
 
 | ESP32 | Goes to | Notes |
 |---|---|---|
-| GPIO26 | Relay module IN | 3V relay module with its jumper on H. VCC goes to 3V3 and GND to GND. |
+| GPIO26 | IRF3708 gate, through a 100Ω resistor | Add a 10k resistor from GPIO26 to GND, so the MOSFET stays off while the ESP32 boots. |
 | GPIO27 | 2N7000 gate | Add a 10k resistor from gate to GND, so the transistor stays off while the ESP32 boots. |
 | GPIO19 | Mode button, other side to GND | Internal pull-up. |
 | GND | Battery black | |
@@ -38,22 +38,27 @@ One 5V USB battery powers the ESP32 and the mist boards. A relay switches the mi
 | Mist board | Goes to |
 |---|---|
 | Red (5V) | Battery red |
-| Brown (ground) | Relay NO. Relay COM goes to battery black. |
+| Brown (ground) | IRF3708 drain. The IRF3708 source goes to battery black. |
 | Orange (button, signal side) | 2N7000 drain. The source goes to ESP32 GND. |
 | Yellow (button, ground side) | Nothing. Tape the end. |
 
 Never connect brown, or the ground side of a button, to the ESP32 or battery ground. The mist would never turn off.
 
-2N7000 legs, flat side facing you, left to right: source, gate, drain.
+Transistor legs:
 
-### Using a MOSFET instead of the relay
+- **IRF3708**, label facing you, left to right: gate, drain, source.
+  Put in backwards, it never turns on, because the gate and source swap.
+  Its metal tab is also the drain, so keep other wires and resistor legs off it.
+  It needs no heatsink for two mist boards.
+- **2N7000**, flat side facing you, left to right: source, gate, drain.
 
-An IRF3708 replaces the relay without firmware changes.
-Its legs, label facing you, left to right: gate, drain, source.
+### Using a relay instead of the MOSFET
 
-- Gate to GPIO26 through 100Ω, plus 10k from GPIO26 to GND
-- Drain to brown
-- Source to battery black
+A 3V relay module also works without firmware changes, but it clicks every time the mist turns on or off.
+Leave out the IRF3708 and its two resistors.
+
+- IN to GPIO26, with the module's jumper on H. VCC to 3V3 and GND to GND.
+- COM to battery black, NO to brown.
 
 ### Before wiring
 

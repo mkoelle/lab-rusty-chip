@@ -1,7 +1,7 @@
 //! Ultrasonic atomizer controller. Takes commands from its own button and from `atomizer_remote`.
 //!
 //! Wiring (see readme.md in this folder):
-//! - GPIO26 -> relay module or MOSFET gate, switches the atomizer board's power
+//! - GPIO26 -> IRF3708 gate (or relay module IN), switches the mist boards' ground
 //! - GPIO27 -> 2N7000 gate, "presses" the board's trigger button
 //! - GPIO19 <- mode button to GND (internal pull-up)
 
