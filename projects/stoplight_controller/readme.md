@@ -4,12 +4,14 @@ Runs a real, mains-powered stoplight from an ESP32.
 The stoplight's red, yellow and green lamps are LED modules, each with its own mains driver, so the ESP32 only has to switch each lamp's mains wire on and off.
 Three relay modules do that.
 
-This is step 1: the controller on its own, with two buttons.
-A wireless remote and Home Assistant come next (see [Next steps](#next-steps)).
+It takes commands from its own two buttons and from the handheld [stoplight remote](../stoplight_remote/readme.md) over ESP-NOW.
+The design and the decisions behind it are in [docs/stoplight](../../docs/stoplight/readme.md).
+Home Assistant comes next (see [Next steps](#next-steps)).
 
 ## Modes
 
 The **mode button** steps through the modes. The **action button** does something different in each one.
+The remote can do all of this too, and also show a lamp directly.
 
 | Mode | What it does | Action button |
 |---|---|---|
@@ -34,6 +36,8 @@ Fast modes such as music-reactive flashing are deliberately left out: they would
 > The lamp side carries mains voltage (120 V), which can kill.
 > Wire it only with the stoplight unplugged, close the housing before plugging it in, and connect the metal housing to the ground wire.
 > Keep the mains wiring away from the low-voltage side.
+
+A wiring diagram, breadboard holes and the step-by-step mains install are in [docs/stoplight/wiring.md](../../docs/stoplight/wiring.md).
 
 ### Low-voltage side
 
@@ -73,11 +77,16 @@ mise run test-sim stoplight_controller   # Wokwi scenario: traffic, flashing red
 
 In `diagram.json`, three LEDs stand in for the relays and their lamps.
 
+## Remote
+
+The controller listens for the [remote](../stoplight_remote/readme.md) over ESP-NOW and broadcasts its status every half second and whenever it changes: mode, lamps, whether a countdown or game is running, and the time left.
+The remote repeats each command until a status acknowledges it, and the controller applies each command once.
+Both boards must have the same `PAIR_ID` from [`crates/stoplight-link`](../../crates/stoplight-link/src/lib.rs). It differs from the atomizer's, so the two projects ignore each other.
+Commands from the remote show in the serial log as `Remote: ...`.
+
 ## Next steps
 
-1. **Remote:** an ESP32 with an OLED and buttons, talking to the controller over ESP-NOW like the [atomizer remote](../atomizer_remote/readme.md).
-   The controller will be on Wi-Fi, so ESP-NOW has to use the router's channel, and the remote has to find it.
-2. **Home Assistant:** MQTT with discovery, so Home Assistant creates a mode list, lamp switches, timing settings and Start/Stop buttons on its own.
+1. **Home Assistant:** MQTT with discovery, so Home Assistant creates a mode list, lamp switches, timing settings and Start/Stop buttons on its own.
    Status uses then come for free: homelab alerts, do-not-disturb, "OK to wake".
-3. **More modes and games:** Pomodoro, turn timer, reaction test, Simon, quiz buzzer, freeze dance with Home Assistant pausing music on red.
+2. **More modes and games:** Pomodoro, turn timer, reaction test, Simon, quiz buzzer, freeze dance with Home Assistant pausing music on red.
    An HC-SR04 could catch players moving during red.
