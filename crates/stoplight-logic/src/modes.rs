@@ -235,6 +235,15 @@ impl Controller {
         self.running
     }
 
+    /// Time left on a running countdown; zero once time is up. `None` in every other case.
+    pub fn remaining(&self, now: Duration) -> Option<Duration> {
+        (self.mode == Mode::Countdown && self.running).then(|| {
+            self.settings
+                .countdown
+                .saturating_sub(now.saturating_sub(self.since))
+        })
+    }
+
     pub fn handle(&mut self, command: Command, now: Duration) {
         match command {
             Command::Select(mode) => self.enter(mode, now),
@@ -554,6 +563,17 @@ mod tests {
         c.handle(Command::NextMode, ms(100));
         assert_eq!(c.mode(), Mode::Manual);
         assert!(!c.running());
+    }
+
+    #[test]
+    fn remaining_counts_down_only_while_the_countdown_runs() {
+        let mut c = controller();
+        assert_eq!(c.remaining(secs(0)), None);
+        c.handle(Command::Select(Mode::Countdown), secs(0));
+        assert_eq!(c.remaining(secs(10)), None);
+        c.handle(Command::Action, secs(10));
+        assert_eq!(c.remaining(secs(70)), Some(secs(240)));
+        assert_eq!(c.remaining(secs(400)), Some(Duration::ZERO));
     }
 
     #[test]

@@ -24,9 +24,10 @@ experimental = ["esp-idf-svc/experimental"]
 
 [dependencies]
 log = "0.4"
-# 0.54 is the first version whose Wi-Fi starts on ESP-IDF v5.5.6 (needed later for Home Assistant)
+# 0.54 is the first version whose Wi-Fi starts on ESP-IDF v5.5.6 (ESP-NOW needs Wi-Fi running)
 esp-idf-svc = "0.54"
 anyhow = "1"
+stoplight-link = { path = "../../crates/stoplight-link" }
 stoplight-logic = { path = "../../crates/stoplight-logic" }
 
 [build-dependencies]

@@ -2,4 +2,11 @@
 # and pulled into firmware projects as path dependencies.
 [workspace]
 resolver = "2"
-members = ["atomizer-link", "atomizer-logic", "debounce", "stoplight-logic"]
+members = [
+    "atomizer-link",
+    "atomizer-logic",
+    "debounce",
+    "stoplight-link",
+    "stoplight-logic",
+    "stoplight-remote-logic",
+]

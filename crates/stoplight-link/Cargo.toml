@@ -1,0 +1,9 @@
+[package]
+name = "stoplight-link"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.77"
+description = "Radio messages between the stoplight controller and its remote, and the remote's link logic"
+
+[dependencies]
+stoplight-logic = { path = "../stoplight-logic" }

@@ -18,8 +18,22 @@ name = "debounce"
 version = "0.1.0"
 
 [[package]]
+name = "stoplight-link"
+version = "0.1.0"
+dependencies = [
+ "stoplight-logic",
+]
+
+[[package]]
 name = "stoplight-logic"
 version = "0.1.0"
 dependencies = [
  "debounce",
+]
+
+[[package]]
+name = "stoplight-remote-logic"
+version = "0.1.0"
+dependencies = [
+ "stoplight-link",
 ]
