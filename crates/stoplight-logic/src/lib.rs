@@ -1,4 +1,4 @@
-//! Hardware-independent logic for the stoplight project.
+//! Hardware-independent logic for the stoplight projects.
 //!
 //! Nothing in here touches GPIO, so it builds for the host and runs under `cargo test`.
 //! The firmware feeds in raw button readings once per frame and applies the resulting [`Light`].
@@ -9,6 +9,8 @@
 use core::fmt;
 
 pub use debounce::{ButtonEvent, Debouncer};
+
+pub mod modes;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Light {
