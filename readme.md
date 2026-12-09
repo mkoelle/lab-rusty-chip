@@ -10,8 +10,11 @@ Projects use `std` via [`esp-idf-svc`](https://github.com/esp-rs/esp-idf-svc).
 ```text
 projects/<name>/   one firmware project per folder (own Cargo.toml, toolchain, Wokwi diagram)
 crates/            hardware-independent Rust crates, unit-tested on your computer
+docs/              design notes for projects that aren't built yet
 mise.toml          pinned tools and the tasks below
 ```
+
+Design notes: [Glow table](docs/glow-table/readme.md), a backlit coffee table that sees cups and hands (concept).
 
 Keep logic that doesn't touch pins (state machines, debouncing, parsing) in `crates/` so it can be tested with plain `cargo test`.
 See [`crates/stoplight-logic`](crates/stoplight-logic/src/lib.rs) for an example.
