@@ -1,20 +1,26 @@
-//! Ultrasonic atomizer controller.
+//! Ultrasonic atomizer controller. Takes commands from its own button and from `atomizer_remote`.
 //!
 //! Wiring (see readme.md in this folder):
-//! - GPIO26 -> MOSFET gate, switches the atomizer board's power (10k pull-down keeps it off at boot)
-//! - GPIO27 -> optocoupler LED, "presses" the board's trigger button
+//! - GPIO26 -> IRF3708 gate (or relay module IN), switches the mist boards' ground
+//! - GPIO27 -> 2N7000 gate, "presses" the board's trigger button
 //! - GPIO19 <- mode button to GND (internal pull-up)
-//! - GPIO18 <- water float switch to GND (internal pull-up), closed = water present
+
+mod radio;
 
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use atomizer_logic::{Controller, Timing};
+use atomizer_link::{Message, Status, MAX_ON_TIME};
+use atomizer_logic::{Controller, Mode, RunTimer, Timing};
 use debounce::{ButtonEvent, Debouncer};
-use esp_idf_svc::hal::{
-    gpio::{PinDriver, Pull},
-    peripherals::Peripherals,
+use esp_idf_svc::{
+    hal::{
+        gpio::{PinDriver, Pull},
+        peripherals::Peripherals,
+    },
+    nvs::{EspDefaultNvsPartition, EspNvs},
 };
+use radio::Radio;
 
 const FRAME_INTERVAL: Duration = Duration::from_millis(10);
 
@@ -25,9 +31,15 @@ const TIMING: Timing = Timing {
     settle_frames: 50, // 500ms for the board to boot after power-on
 };
 
+/// The total on time is stored this often while the mist is on, because unplugging is the usual way to
+/// turn it off. Flash wear is no concern: the storage spreads its writes.
+const SAVE_INTERVAL_SECS: u32 = 5;
+/// Storage key for the total on time.
+const ON_SECS_KEY: &str = "on_secs";
+/// How often the remote gets an update when nothing changes.
+const STATUS_INTERVAL: Duration = Duration::from_millis(500);
+
 const BUTTON_DEBOUNCE_FRAMES: u8 = 3;
-/// Water level must read low for 0.5s before it counts, so sloshing doesn't trip it.
-const WATER_DEBOUNCE_FRAMES: u8 = 50;
 
 fn main() -> anyhow::Result<()> {
     // It is necessary to call this function once. Otherwise some patches to the runtime
@@ -46,39 +58,56 @@ fn main() -> anyhow::Result<()> {
     trigger.set_low()?;
 
     let mode_pin = PinDriver::input(pins.gpio19, Pull::Up)?;
-    let water_pin = PinDriver::input(pins.gpio18, Pull::Up)?;
 
     let mut mode_button = Debouncer::new(BUTTON_DEBOUNCE_FRAMES);
-    // "Pressed" here means the float switch is open: water is low
-    let mut water_low = Debouncer::new(WATER_DEBOUNCE_FRAMES);
+    let mut button_ready = false;
 
+    let nvs = EspDefaultNvsPartition::take()?;
+    let storage = EspNvs::new(nvs.clone(), "atomizer", true)?;
+    let mut saved_secs = storage.get_u32(ON_SECS_KEY)?.unwrap_or(0);
+
+    let radio = Radio::new(peripherals.modem, nvs)?;
+    let mut last_command = 0;
+    let mut last_sent = Instant::now();
+
+    let boot = Instant::now();
+    let mut run_timer = RunTimer::new(MAX_ON_TIME, Duration::from_secs(saved_secs.into()));
     let mut controller = Controller::new(TIMING);
     let mut last_status = controller.status();
-    log::info!("Atomizer ready: {last_status:?}");
+    log::info!("Atomizer ready: {last_status:?}, total on time {saved_secs} s");
 
     loop {
-        match water_low.update(water_pin.is_high()) {
-            Some(ButtonEvent::Pressed) => log::warn!("Water: LOW"),
-            Some(ButtonEvent::Released) => log::info!("Water: OK"),
-            None => {}
-        }
-        let water_ok = !water_low.is_pressed();
-
-        if mode_button.update(mode_pin.is_low()) == Some(ButtonEvent::Pressed) {
-            controller.button_pressed(water_ok);
+        // Held since startup means a wiring fault, not a press, so wait for a release first
+        button_ready |= mode_pin.is_high();
+        if mode_button.update(mode_pin.is_low()) == Some(ButtonEvent::Pressed) && button_ready {
+            controller.button_pressed();
         }
 
-        let outputs = controller.tick(water_ok);
+        let mut send_status = last_sent.elapsed() >= STATUS_INTERVAL;
+        while let Some(message) = radio.receive() {
+            let Message::Command(command) = message else {
+                continue;
+            };
+            // The remote repeats a command until it is acknowledged. Apply it once.
+            if command.seq != last_command {
+                last_command = command.seq;
+                controller.request(if command.on { Mode::On } else { Mode::Off });
+                if command.reset {
+                    log::info!("Total on time reset");
+                    run_timer.total = Duration::ZERO;
+                }
+            }
+            send_status = true;
+        }
+
+        run_timer.update(&mut controller, boot.elapsed());
+
+        let outputs = controller.tick();
         power.set_level(outputs.power.into())?;
         trigger.set_level(outputs.trigger.into())?;
 
         let status = controller.status();
         if status != last_status {
-            if status.fault && !last_status.fault {
-                log::warn!("Fault: water low, atomizer off. Refill, then press the button.");
-            } else if !status.fault && last_status.fault {
-                log::info!("Fault cleared");
-            }
             if status.target != last_status.target {
                 log::info!("Target: {}", status.target);
             }
@@ -86,6 +115,26 @@ fn main() -> anyhow::Result<()> {
                 log::info!("Board: {}", status.board);
             }
             last_status = status;
+            send_status = true;
+        }
+
+        let on_secs = run_timer.total.as_secs() as u32;
+        let save_due = status.board == Mode::Off || on_secs >= saved_secs + SAVE_INTERVAL_SECS;
+        if on_secs != saved_secs && save_due {
+            // Keep going on a storage error, so the mist can still be turned off
+            if let Err(e) = storage.set_u32(ON_SECS_KEY, on_secs) {
+                log::warn!("Saving the on time failed: {e}");
+            }
+            saved_secs = on_secs;
+        }
+
+        if send_status {
+            radio.send(Message::Status(Status {
+                ack: last_command,
+                mode: status.target,
+                on_secs,
+            }));
+            last_sent = Instant::now();
         }
 
         // Sleeping yields to the scheduler so the watchdog won't trigger
