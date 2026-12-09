@@ -12,10 +12,10 @@ use embedded_graphics::{
     primitives::{Arc, Circle, PrimitiveStyle},
     text::{Alignment, Text},
 };
-use stoplight_link::{Lamps, Mode};
+use stoplight_link::{Mode, Rgb};
 use stoplight_remote_logic::{
     ring::ACTIVE_DEGREES,
-    ui::{menu_angle, MENU},
+    ui::{menu_angle, Entry},
 };
 
 const CENTER: Point = Point::new(120, 120);
@@ -25,10 +25,19 @@ pub enum View {
     Home {
         title: String,
         detail: String,
-        lamps: Option<Lamps>,
+        /// What the light shows, `None` with no light in range.
+        color: Option<Rgb>,
+        /// The light's name.
+        name: String,
         battery: Battery,
     },
     Menu {
+        entries: Vec<Entry>,
+        index: usize,
+    },
+    /// The light list: each light's name.
+    Lights {
+        names: Vec<String>,
         index: usize,
     },
     Charging {
@@ -44,28 +53,54 @@ pub struct Battery {
     pub charging: bool,
 }
 
-fn lamp_color(lamps: Lamps) -> Rgb565 {
-    if lamps.red {
-        Rgb565::CSS_RED
-    } else if lamps.yellow {
-        Rgb565::CSS_GOLD
-    } else if lamps.green {
-        Rgb565::CSS_LIME_GREEN
-    } else {
+/// The light's color on screen, or a dark grey when it is all off.
+fn shown_color(color: Rgb) -> Rgb565 {
+    if color == Rgb::OFF {
         Rgb565::CSS_DARK_SLATE_GRAY
+    } else {
+        Rgb565::new(color.r >> 3, color.g >> 2, color.b >> 3)
     }
 }
 
-fn mode_color(mode: Mode) -> Rgb565 {
-    match mode {
-        Mode::Off => Rgb565::CSS_DIM_GRAY,
-        Mode::Traffic => Rgb565::CSS_LIME_GREEN,
-        Mode::FlashRed => Rgb565::CSS_RED,
-        Mode::FlashYellow => Rgb565::CSS_GOLD,
-        Mode::Countdown => Rgb565::CSS_WHITE,
-        Mode::Manual => Rgb565::CSS_DEEP_SKY_BLUE,
-        Mode::RedLightGreenLight => Rgb565::CSS_ORANGE_RED,
+fn entry_color(entry: Entry) -> Rgb565 {
+    match entry {
+        Entry::Mode(Mode::Off) => Rgb565::CSS_DIM_GRAY,
+        Entry::Mode(Mode::Traffic) => Rgb565::CSS_LIME_GREEN,
+        Entry::Mode(Mode::FlashRed) => Rgb565::CSS_RED,
+        Entry::Mode(Mode::FlashYellow) => Rgb565::CSS_GOLD,
+        Entry::Mode(Mode::Countdown) => Rgb565::CSS_WHITE,
+        Entry::Mode(Mode::Manual) => Rgb565::CSS_DEEP_SKY_BLUE,
+        Entry::Mode(Mode::RedLightGreenLight) => Rgb565::CSS_ORANGE_RED,
+        Entry::Mode(Mode::Color) => Rgb565::CSS_MAGENTA,
+        Entry::Mode(Mode::Rainbow) => Rgb565::CSS_VIOLET,
+        Entry::Mode(Mode::Party) => Rgb565::CSS_HOT_PINK,
+        Entry::Mode(Mode::Music) => Rgb565::CSS_DARK_ORANGE,
+        Entry::Mode(Mode::Mirror) => Rgb565::CSS_SILVER,
+        Entry::Brightness => Rgb565::CSS_KHAKI,
+        Entry::SwitchLight => Rgb565::CSS_TURQUOISE,
     }
+}
+
+/// Dots round the ring, one per choice, the highlighted one bigger and circled.
+fn ring_dots<D: DrawTarget<Color = Rgb565>>(
+    d: &mut D,
+    colors: impl ExactSizeIterator<Item = Rgb565>,
+    index: usize,
+) -> Result<(), D::Error> {
+    let len = colors.len();
+    for (i, color) in colors.enumerate() {
+        let at = ring_point(menu_angle(i, len), 98.0);
+        let size = if i == index { 22 } else { 12 };
+        Circle::with_center(at, size)
+            .into_styled(PrimitiveStyle::with_fill(color))
+            .draw(d)?;
+        if i == index {
+            Circle::with_center(at, size + 6)
+                .into_styled(PrimitiveStyle::with_stroke(Rgb565::WHITE, 2))
+                .draw(d)?;
+        }
+    }
+    Ok(())
 }
 
 /// Screen position of a point along the ring. The ring's dead zone faces the handle at 6 o'clock,
@@ -98,10 +133,11 @@ pub fn draw<D: DrawTarget<Color = Rgb565>>(d: &mut D, view: &View) -> Result<(),
         View::Home {
             title,
             detail,
-            lamps,
+            color,
+            name,
             battery,
         } => {
-            let fill = lamps.map_or(Rgb565::CSS_DARK_SLATE_GRAY, lamp_color);
+            let fill = color.map_or(Rgb565::CSS_DARK_SLATE_GRAY, shown_color);
             Circle::with_center(Point::new(120, 96), 100)
                 .into_styled(PrimitiveStyle::with_fill(fill))
                 .draw(d)?;
@@ -113,21 +149,19 @@ pub fn draw<D: DrawTarget<Color = Rgb565>>(d: &mut D, view: &View) -> Result<(),
                 format!("{}%", battery.percent)
             };
             centered(d, &level, 30, small)?;
+            centered(d, name, 216, small)?;
         }
-        View::Menu { index } => {
-            for (i, &mode) in MENU.iter().enumerate() {
-                let at = ring_point(menu_angle(i), 98.0);
-                let size = if i == *index { 22 } else { 12 };
-                Circle::with_center(at, size)
-                    .into_styled(PrimitiveStyle::with_fill(mode_color(mode)))
-                    .draw(d)?;
-                if i == *index {
-                    Circle::with_center(at, size + 6)
-                        .into_styled(PrimitiveStyle::with_stroke(Rgb565::WHITE, 2))
-                        .draw(d)?;
-                }
-            }
-            centered(d, MENU[*index].name(), 116, white)?;
+        View::Menu { entries, index } => {
+            ring_dots(d, entries.iter().map(|&e| entry_color(e)), *index)?;
+            let name = entries.get(*index).map_or("", |e| e.name());
+            centered(d, name, 116, white)?;
+            centered(d, "green: choose", 146, small)?;
+            centered(d, "red: back", 160, small)?;
+        }
+        View::Lights { names, index } => {
+            ring_dots(d, names.iter().map(|_| Rgb565::CSS_TURQUOISE), *index)?;
+            centered(d, "Talk to", 92, small)?;
+            centered(d, names.get(*index).map_or("", |n| n), 116, white)?;
             centered(d, "green: choose", 146, small)?;
             centered(d, "red: back", 160, small)?;
         }

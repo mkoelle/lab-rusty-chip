@@ -1,4 +1,4 @@
-//! Exchanges [`Message`]s with the other board over ESP-NOW. Also used by `stoplight_remote`.
+//! Exchanges [`Message`]s with the other boards over ESP-NOW. Also used by `stoplight_remote`.
 //!
 //! Messages are broadcast, so neither board needs to know the other's MAC address.
 
@@ -10,12 +10,12 @@ use esp_idf_svc::{
     hal::modem::Modem,
     nvs::EspDefaultNvsPartition,
     sys::{
-        esp, esp_wifi_set_channel, wifi_interface_t_WIFI_IF_STA,
+        esp, esp_wifi_get_mac, esp_wifi_set_channel, wifi_interface_t_WIFI_IF_STA,
         wifi_second_chan_t_WIFI_SECOND_CHAN_NONE, EspError,
     },
     wifi::{ClientConfiguration, Configuration, WifiDriver},
 };
-use stoplight_link::{Message, CHANNEL};
+use stoplight_link::{LightId, Message, CHANNEL};
 
 pub struct Radio {
     esp_now: EspNow<'static>,
@@ -53,6 +53,16 @@ impl Radio {
             received,
             _wifi: wifi,
         })
+    }
+
+    /// This board's ID in messages: the low four bytes of its Wi-Fi MAC address.
+    #[allow(dead_code)] // The remote doesn't need its own
+    pub fn id(&self) -> LightId {
+        let mut mac = [0_u8; 6];
+        // SAFETY: plain FFI call with a 6-byte buffer. Wi-Fi was started in `new`, and the MAC
+        // address is set before that, so this can't fail.
+        unsafe { esp_wifi_get_mac(wifi_interface_t_WIFI_IF_STA, mac.as_mut_ptr()) };
+        u32::from_be_bytes([mac[2], mac[3], mac[4], mac[5]])
     }
 
     /// Failures are only logged: both boards repeat their messages anyway.

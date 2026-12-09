@@ -127,6 +127,12 @@ One board shaped to the front half of the handle can carry everything from both 
 Draw it in KiCad and order from JLCPCB or PCBWay: about $2 for five boards plus shipping, 1–2 weeks.
 Build the perfboard version first, so the PCB copies a circuit that's known to work.
 
+## Printed lamp (optional second stoplight)
+
+The [printed lamp](../../projects/stoplight_lamp/readme.md#wiring) is all low voltage: a 5 V wall adapter feeds its WS2812B strip and its ESP32, GPIO16 drives the strip through 330 Ω, and one button sits on GPIO19.
+The optional INMP441 microphone, for Music party, runs from 3.3 V on GPIO32 (SCK), GPIO25 (WS) and GPIO33 (SD), with L/R to GND.
+Its wiring and pixel layout are in its readme.
+
 ## Wire and connectors
 
 | Where | Wire | Joins |

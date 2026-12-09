@@ -1,5 +1,6 @@
-//! Handheld remote for the `stoplight_controller`: a round display inside a touch ring,
-//! three backlit buttons and a trigger. See readme.md in this folder.
+//! Handheld remote for the stoplights, the `stoplight_controller` and any `stoplight_lamp`:
+//! a round display inside a touch ring, three backlit buttons and a trigger. It talks to one
+//! light at a time, and its menu lists only what that light can do. See readme.md in this folder.
 //!
 //! Board: AITRIP ESP32 Lite (a LOLIN32 Lite clone with a LiPo charger).
 //! - GC9A01 display: SCK GPIO18, MOSI GPIO23, CS GPIO5, DC GPIO16, RST GPIO4. GPIO17 powers it,
@@ -37,7 +38,7 @@ use esp_idf_svc::{
         },
         units::FromValueType,
     },
-    nvs::EspDefaultNvsPartition,
+    nvs::{EspDefaultNvsPartition, EspNvs},
     sys::{self, EspError},
 };
 use mipidsi::{interface::SpiInterface, models::GC9A01, options::ColorInversion, Builder};
@@ -46,6 +47,7 @@ use screen::{Battery, View};
 use stoplight_link::{Lamps, Link, Message};
 use stoplight_remote_logic::{
     battery::{Gauge, Reading},
+    lights::Lights,
     ring::{Ring, RingConfig},
     ui::{self, Button as Which, Haptic, Input as UiInput, Screen, Ui},
 };
@@ -72,6 +74,9 @@ const BRIGHT: u32 = 100;
 /// GPIOs of the buttons that wake the remote from deep sleep.
 const WAKE_BUTTONS: [i32; 4] = [32, 33, 25, 26];
 const USB_SENSE_GPIO: i32 = 36;
+/// Where the chosen light's ID is kept, so it survives deep sleep.
+const NVS_NAMESPACE: &str = "remote";
+const CHOSEN_KEY: &str = "light";
 
 /// A button wired to 3.3 V, with the internal pull-down, that repeats while held.
 struct Button<'d> {
@@ -245,9 +250,12 @@ fn main() -> anyhow::Result<()> {
         off_at: None,
     };
 
-    let radio = Radio::new(peripherals.modem, EspDefaultNvsPartition::take()?)?;
-    // SAFETY: plain FFI call. Random because the controller ignores a sequence number it just saw.
+    let partition = EspDefaultNvsPartition::take()?;
+    let nvs = EspNvs::new(partition.clone(), NVS_NAMESPACE, true)?;
+    let radio = Radio::new(peripherals.modem, partition)?;
+    // SAFETY: plain FFI call. Random because a light ignores a sequence number it just saw.
     let mut link = Link::new(unsafe { sys::esp_random() });
+    let mut lights = Lights::new(nvs.get_u32(CHOSEN_KEY)?);
     let mut ring = Ring::new(RingConfig::default());
     let mut gauge = Gauge::new();
     let mut ui = Ui::new();
@@ -265,10 +273,13 @@ fn main() -> anyhow::Result<()> {
         let mut acked = false;
         while let Some(message) = radio.receive() {
             if let Message::Status(status) = message {
-                acked |= link.status_received(status, now);
+                acked |= link.status_received(&status, now);
+                lights.heard(status, now);
             }
         }
-        let status = link.status(now);
+        // The light the remote talks to, and every light it can hear
+        let target = lights.target(now);
+        let in_range = lights.available(now);
 
         let mut inputs = Vec::new();
         if let Some(event) = ring.update(ring_pin.read()?, now) {
@@ -278,16 +289,23 @@ fn main() -> anyhow::Result<()> {
             inputs.extend(button.poll(now));
         }
         for input in inputs {
-            let out = ui.input(input, status, now);
-            if let Some(request) = out.request {
-                log::info!("Request: {request:?}");
-                link.send(request, now);
+            let out = ui.input(input, target.as_ref(), &in_range, now);
+            if let (Some(request), Some(target)) = (out.request, target) {
+                log::info!("Request: {request:?} to {}", target.info.name);
+                link.send(target.from, request, now);
+            }
+            if let Some(id) = out.choose {
+                lights.choose(id);
+                log::info!("Chose light {id:08X}");
+                if let Err(e) = nvs.set_u32(CHOSEN_KEY, id) {
+                    log::warn!("Couldn't save the chosen light: {e}");
+                }
             }
             if let Some(haptic) = out.haptic {
                 motor.pulse(haptic, now)?;
             }
         }
-        if let Some(haptic) = ui.update(status, acked, now) {
+        if let Some(haptic) = ui.update(target.as_ref(), acked, now) {
             motor.pulse(haptic, now)?;
         }
         if let Some(command) = link.poll(now) {
@@ -321,13 +339,21 @@ fn main() -> anyhow::Result<()> {
             }
         } else {
             match ui.screen() {
-                Screen::Menu(index) => View::Menu { index },
+                Screen::Menu(index) => View::Menu {
+                    entries: ui.entries().to_vec(),
+                    index,
+                },
+                Screen::Lights(index) => View::Lights {
+                    names: ui.choices().iter().map(|(_, n)| n.to_string()).collect(),
+                    index,
+                },
                 Screen::Home => {
-                    let (title, detail) = ui::home_text(status, link.delivery(now));
+                    let (title, detail) = ui::home_text(target.as_ref(), link.delivery(now));
                     View::Home {
                         title,
                         detail,
-                        lamps: status.map(|s| s.lamps),
+                        color: target.map(|s| s.color),
+                        name: target.map_or_else(String::new, |s| s.info.name.to_string()),
                         battery: Battery {
                             percent: reading.percent,
                             charging: reading.charging,
@@ -342,7 +368,7 @@ fn main() -> anyhow::Result<()> {
         }
 
         // Each backlight glows, and lights up fully while its lamp is lit or its button is held
-        let lamps = status.map_or(Lamps::OFF, |s| s.lamps);
+        let lamps = target.map_or(Lamps::OFF, |s| s.lamps);
         for ((led, lit), button) in backlights
             .iter_mut()
             .zip([lamps.red, lamps.yellow, lamps.green])

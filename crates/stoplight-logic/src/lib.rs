@@ -35,6 +35,45 @@ impl fmt::Display for Light {
     }
 }
 
+/// A color, 0-255 per channel: an RGB lamp's pixels, or what a stoplight shows, for the remote's
+/// screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Rgb {
+    pub r: u8,
+    pub g: u8,
+    pub b: u8,
+}
+
+impl Rgb {
+    pub const OFF: Rgb = Rgb::new(0, 0, 0);
+
+    pub const fn new(r: u8, g: u8, b: u8) -> Self {
+        Self { r, g, b }
+    }
+
+    /// This color at `level` out of 255, rounded.
+    pub fn scaled(self, level: u8) -> Self {
+        let s = |c: u8| ((u16::from(c) * u16::from(level) + 127) / 255) as u8;
+        Self::new(s(self.r), s(self.g), s(self.b))
+    }
+
+    /// A fully saturated color at `degrees` around the color wheel: 0 red, 120 green, 240 blue.
+    pub fn hue(degrees: u16) -> Self {
+        let d = u32::from(degrees % 360);
+        // Rises from 0 to 255 over each 60 degree sixth of the wheel
+        let up = (d % 60 * 255 / 60) as u8;
+        let down = 255 - up;
+        match d / 60 {
+            0 => Self::new(255, up, 0),
+            1 => Self::new(down, 255, 0),
+            2 => Self::new(0, 255, up),
+            3 => Self::new(0, down, 255),
+            4 => Self::new(up, 0, 255),
+            _ => Self::new(255, 0, down),
+        }
+    }
+}
+
 /// What changed during a [`Stoplight::tick`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Changes {
@@ -102,6 +141,17 @@ impl Stoplight {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hue_wheel() {
+        assert_eq!(Rgb::hue(0), Rgb::new(255, 0, 0));
+        assert_eq!(Rgb::hue(60), Rgb::new(255, 255, 0));
+        assert_eq!(Rgb::hue(120), Rgb::new(0, 255, 0));
+        assert_eq!(Rgb::hue(240), Rgb::new(0, 0, 255));
+        assert_eq!(Rgb::hue(30), Rgb::new(255, 127, 0));
+        assert_eq!(Rgb::hue(360), Rgb::hue(0));
+        assert_eq!(Rgb::hue(359), Rgb::new(255, 0, 5));
+    }
 
     #[test]
     fn light_cycles_red_green_yellow() {

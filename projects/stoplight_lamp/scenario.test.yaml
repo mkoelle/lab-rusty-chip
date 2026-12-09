@@ -1,0 +1,44 @@
+# Wokwi scenario test: `mise run test-sim stoplight_lamp` locally, or the wokwi job in CI.
+# btn = the lamp's button (GPIO19). Three LED rings stand in for the strip rows.
+# There's no other stoplight in the simulator, so the lamp starts dark, copying nothing.
+# Each press is held until its message appears, because the firmware's frames run slower in the simulator.
+name: Stoplight lamp
+version: 1
+author: rusty-chip
+
+steps:
+  - wait-serial: "Stoplight lamp ready, mode: Copy other light"
+
+  # Short presses step through the modes: off, then traffic
+  - set-control:
+      part-id: btn
+      name: pressed
+      value: 1
+  - delay: 100ms
+  - set-control:
+      part-id: btn
+      name: pressed
+      value: 0
+  - wait-serial: "Mode: Off"
+  - delay: 100ms
+  - set-control:
+      part-id: btn
+      name: pressed
+      value: 1
+  - delay: 100ms
+  - set-control:
+      part-id: btn
+      name: pressed
+      value: 0
+  - wait-serial: "Mode: Traffic"
+
+  # A long press is the mode's action
+  - set-control:
+      part-id: btn
+      name: pressed
+      value: 1
+  - wait-serial: "Button: action"
+  - set-control:
+      part-id: btn
+      name: pressed
+      value: 0

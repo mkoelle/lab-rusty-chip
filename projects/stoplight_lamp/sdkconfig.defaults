@@ -1,0 +1,4 @@
+# ESP-IDF build options (read by esp-idf-sys). Run `cargo clean` after changing this file.
+
+# Rust std code needs more main-task stack than ESP-IDF's 3K default
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8000

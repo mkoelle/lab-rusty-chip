@@ -1,5 +1,6 @@
 //! Controller for a mains-powered stoplight with LED lamps, switched by three relay modules.
-//! Takes commands from its own two buttons and from the `stoplight_remote` over ESP-NOW.
+//! Takes commands from its own two buttons and from the `stoplight_remote` over ESP-NOW, and
+//! tells the remote it runs only the signal modes, so the remote's menu lists only those.
 //!
 //! Wiring (see readme.md in this folder):
 //! - GPIO25 -> red relay IN, GPIO26 -> yellow relay IN, GPIO27 -> green relay IN (HIGH = lamp on)
@@ -17,7 +18,7 @@ use esp_idf_svc::hal::{
 use esp_idf_svc::nvs::EspDefaultNvsPartition;
 use esp_idf_svc::sys::EspError;
 use radio::Radio;
-use stoplight_link::{Message, Status};
+use stoplight_link::{Inbox, Info, Message, ModeSet, Name, Status};
 use stoplight_logic::modes::{Command, Controller, Lamps, Settings};
 use stoplight_logic::{ButtonEvent, Debouncer};
 
@@ -26,6 +27,12 @@ const FRAME_INTERVAL: Duration = Duration::from_millis(10);
 const DEBOUNCE_FRAMES: u8 = 3;
 /// How often the remote gets a status when nothing changes.
 const STATUS_INTERVAL: Duration = Duration::from_millis(500);
+/// What the remote calls this light, and what it can do: the signal modes, at full brightness.
+const INFO: Info = Info {
+    name: Name::new("Stoplight"),
+    modes: ModeSet::SIGNAL,
+    dimmable: false,
+};
 
 /// Active-low push button with a pull-up, debounced in software.
 struct Button<'d> {
@@ -75,7 +82,7 @@ fn main() -> anyhow::Result<()> {
     let mut action_button = Button::new(pins.gpio18)?;
 
     let radio = Radio::new(peripherals.modem, EspDefaultNvsPartition::take()?)?;
-    let mut last_command = 0;
+    let mut inbox = Inbox::new(radio.id());
     let mut last_sent = Instant::now();
 
     // Seeds the game's random green and red times
@@ -86,6 +93,7 @@ fn main() -> anyhow::Result<()> {
     let mut last_status = None;
     let boot = Instant::now();
     log::info!("Stoplight controller ready, mode: {mode}");
+    log::info!("Light ID: {:08X}", inbox.id());
 
     loop {
         let now = boot.elapsed();
@@ -103,13 +111,14 @@ fn main() -> anyhow::Result<()> {
             let Message::Command(command) = message else {
                 continue;
             };
-            // The remote repeats a command until it is acknowledged. Apply it once.
-            if command.seq != last_command {
-                last_command = command.seq;
-                log::info!("Remote: {:?}", command.request);
-                controller.handle(command.request, now);
+            // The remote repeats a command until it is acknowledged, and may be talking to
+            // another light. Apply only this light's commands, each once.
+            let received = inbox.receive(command);
+            if let Some(request) = received.request {
+                log::info!("Remote: {request:?}");
+                controller.handle(request, now);
             }
-            send_status = true;
+            send_status |= received.answer;
         }
 
         if controller.mode() != mode {
@@ -127,9 +136,12 @@ fn main() -> anyhow::Result<()> {
         green.set_level(lamps.green.into())?;
 
         let status = Status {
-            ack: last_command,
+            from: inbox.id(),
+            info: INFO,
+            ack: inbox.ack(),
             mode,
             lamps,
+            color: lamps.color(),
             running: controller.running(),
             remaining_secs: controller
                 .remaining(now)

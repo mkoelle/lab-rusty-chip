@@ -80,8 +80,9 @@ In `diagram.json`, three LEDs stand in for the relays and their lamps.
 ## Remote
 
 The controller listens for the [remote](../stoplight_remote/readme.md) over ESP-NOW and broadcasts its status every half second and whenever it changes: mode, lamps, whether a countdown or game is running, and the time left.
-The remote repeats each command until a status acknowledges it, and the controller applies each command once.
-Both boards must have the same `PAIR_ID` from [`crates/stoplight-link`](../../crates/stoplight-link/src/lib.rs). It differs from the atomizer's, so the two projects ignore each other.
+The status also names the light ("Stoplight") and lists the modes it can run, the signal modes above, so the remote's menu shows only those.
+The remote may also be talking to a [printed lamp](../stoplight_lamp/readme.md). Each command names the light it's for, by an ID taken from the board's MAC address (logged at startup as `Light ID: ...`), and the controller applies only its own, each once, even though the remote repeats a command until a status acknowledges it.
+Every board must have the same `PAIR_ID` from [`crates/stoplight-link`](../../crates/stoplight-link/src/lib.rs). It differs from the atomizer's, so the two projects ignore each other.
 Commands from the remote show in the serial log as `Remote: ...`.
 
 ## Next steps

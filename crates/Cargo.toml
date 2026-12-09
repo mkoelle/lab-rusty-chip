@@ -6,6 +6,7 @@ members = [
     "atomizer-link",
     "atomizer-logic",
     "debounce",
+    "stoplight-lamp-logic",
     "stoplight-link",
     "stoplight-logic",
     "stoplight-remote-logic",

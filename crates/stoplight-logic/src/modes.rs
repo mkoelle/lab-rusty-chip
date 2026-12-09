@@ -1,15 +1,16 @@
-//! Modes for the mains-powered stoplight: a traffic cycle, flashing, a countdown timer,
-//! manual control and Red Light, Green Light.
+//! Modes for the stoplights: a traffic cycle, flashing, a countdown timer, manual control and
+//! Red Light, Green Light, plus color modes that only the printed RGB lamp can show.
 //!
-//! The firmware turns buttons (and later the remote and Home Assistant) into [`Command`]s,
+//! The firmware turns buttons, the remote and later Home Assistant into [`Command`]s,
 //! calls [`Controller::tick`] with the time since boot, and switches the lamps to match.
 //!
-//! Every mode changes the lamps at most a few times a second, which suits mechanical relays.
+//! [`Controller`] runs the [signal modes](ModeSet::SIGNAL). Each of them changes the lamps at most
+//! a few times a second, which suits the mains stoplight's mechanical relays.
 
 use core::fmt;
 use core::time::Duration;
 
-use crate::Light;
+use crate::{Light, Rgb};
 
 /// Which lamps are lit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -32,6 +33,20 @@ impl Lamps {
             red: matches!(light, Light::Red),
             yellow: matches!(light, Light::Yellow),
             green: matches!(light, Light::Green),
+        }
+    }
+
+    /// A color for the remote's screen: the lit lamp's, red first if several are lit, or
+    /// [`Rgb::OFF`].
+    pub const fn color(self) -> Rgb {
+        if self.red {
+            Rgb::new(255, 0, 0)
+        } else if self.yellow {
+            Rgb::new(255, 190, 0)
+        } else if self.green {
+            Rgb::new(0, 220, 80)
+        } else {
+            Rgb::OFF
         }
     }
 }
@@ -75,23 +90,46 @@ pub enum Mode {
     Manual,
     /// Red Light, Green Light: random green and red times, with a referee override.
     RedLightGreenLight,
+    /// RGB lamp only: every lens one color, picked from a list with the action.
+    Color,
+    /// RGB lamp only: the lenses drift through the rainbow.
+    Rainbow,
+    /// RGB lamp only: random colors, several times a second.
+    Party,
+    /// RGB lamp with a microphone only: colors step on the beat and the lenses pulse with the
+    /// music.
+    Music,
+    /// RGB lamp only: shows what another stoplight shows.
+    Mirror,
 }
 
 impl Mode {
-    /// Every mode, in the order the mode button steps through them.
-    pub const ALL: [Mode; 7] = [
+    /// Every mode, in the order menus list them and a mode button steps through them.
+    pub const ALL: [Mode; 12] = [
         Mode::Traffic,
         Mode::FlashRed,
         Mode::FlashYellow,
         Mode::Countdown,
         Mode::RedLightGreenLight,
         Mode::Manual,
+        Mode::Color,
+        Mode::Rainbow,
+        Mode::Party,
+        Mode::Music,
+        Mode::Mirror,
         Mode::Off,
     ];
 
-    pub fn next(self) -> Self {
-        let i = Self::ALL.iter().position(|&m| m == self).unwrap_or(0);
-        Self::ALL[(i + 1) % Self::ALL.len()]
+    /// Position in [`Mode::ALL`].
+    pub const fn index(self) -> usize {
+        let mut i = 0;
+        while i < Self::ALL.len() {
+            if Self::ALL[i] as u8 == self as u8 {
+                return i;
+            }
+            i += 1;
+        }
+        0
     }
 
     pub const fn name(self) -> &'static str {
@@ -103,7 +141,77 @@ impl Mode {
             Mode::Countdown => "Countdown",
             Mode::Manual => "Manual",
             Mode::RedLightGreenLight => "Red Light, Green Light",
+            Mode::Color => "Color",
+            Mode::Rainbow => "Rainbow",
+            Mode::Party => "Party",
+            Mode::Music => "Music party",
+            Mode::Mirror => "Copy other light",
         }
+    }
+}
+
+/// A set of modes: the ones a stoplight can run, which it tells the remote so the remote
+/// lists only those.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ModeSet(u16);
+
+impl ModeSet {
+    pub const EMPTY: ModeSet = ModeSet(0);
+    /// Every mode.
+    pub const ALL: ModeSet = ModeSet::of(&Mode::ALL);
+    /// The modes [`Controller`] runs: red, yellow and green lamps that change at most a few
+    /// times a second. All the mains stoplight can do.
+    pub const SIGNAL: ModeSet = ModeSet::of(&[
+        Mode::Traffic,
+        Mode::FlashRed,
+        Mode::FlashYellow,
+        Mode::Countdown,
+        Mode::RedLightGreenLight,
+        Mode::Manual,
+        Mode::Off,
+    ]);
+
+    pub const fn of(modes: &[Mode]) -> Self {
+        let mut bits = 0;
+        let mut i = 0;
+        while i < modes.len() {
+            bits |= 1 << modes[i].index();
+            i += 1;
+        }
+        Self(bits)
+    }
+
+    /// This set with `mode` added.
+    pub const fn with(self, mode: Mode) -> Self {
+        Self(self.0 | 1 << mode.index())
+    }
+
+    /// This set without `mode`.
+    pub const fn without(self, mode: Mode) -> Self {
+        Self(self.0 & !(1 << mode.index()))
+    }
+
+    pub const fn contains(self, mode: Mode) -> bool {
+        self.0 & (1 << mode.index()) != 0
+    }
+
+    pub const fn is_empty(self) -> bool {
+        self.0 == 0
+    }
+
+    /// The modes in the set, in [`Mode::ALL`] order.
+    pub fn iter(self) -> impl Iterator<Item = Mode> {
+        Mode::ALL.into_iter().filter(move |&m| self.contains(m))
+    }
+
+    /// The mode after `mode` in [`Mode::ALL`] order that is in the set, back to the first after
+    /// the last. `mode` itself if the set is empty.
+    pub fn next_after(self, mode: Mode) -> Mode {
+        let n = Mode::ALL.len();
+        (1..=n)
+            .map(|step| Mode::ALL[(mode.index() + step) % n])
+            .find(|&m| self.contains(m))
+            .unwrap_or(mode)
     }
 }
 
@@ -154,13 +262,15 @@ impl Default for Settings {
 pub enum Command {
     /// Switch to this mode.
     Select(Mode),
-    /// Step to the next mode in [`Mode::ALL`].
+    /// Step to the next mode the stoplight can run.
     NextMode,
     /// The mode's own action: next lamp in manual, start or stop the countdown,
     /// start the game or call red during it.
     Action,
     /// Show one lamp, switching to manual.
     Show(Light),
+    /// Step the brightness, on a stoplight that can dim. The mains stoplight ignores it.
+    Brightness,
 }
 
 /// Small xorshift generator, so game times are hard to predict without pulling in a crate.
@@ -246,8 +356,10 @@ impl Controller {
 
     pub fn handle(&mut self, command: Command, now: Duration) {
         match command {
-            Command::Select(mode) => self.enter(mode, now),
-            Command::NextMode => self.enter(self.mode.next(), now),
+            // Modes it can't run are ignored, so a stray request leaves the lamps as they are
+            Command::Select(mode) if ModeSet::SIGNAL.contains(mode) => self.enter(mode, now),
+            Command::Select(_) | Command::Brightness => {}
+            Command::NextMode => self.enter(ModeSet::SIGNAL.next_after(self.mode), now),
             Command::Show(light) => {
                 self.enter(Mode::Manual, now);
                 self.light = light;
@@ -260,7 +372,9 @@ impl Controller {
     pub fn tick(&mut self, now: Duration) -> Lamps {
         let elapsed = now.saturating_sub(self.since);
         match self.mode {
-            Mode::Off => Lamps::OFF,
+            Mode::Off | Mode::Color | Mode::Rainbow | Mode::Party | Mode::Music | Mode::Mirror => {
+                Lamps::OFF
+            }
             Mode::Manual => Lamps::only(self.light),
             Mode::FlashRed => self.blink(Light::Red, elapsed),
             Mode::FlashYellow => self.blink(Light::Yellow, elapsed),
@@ -329,7 +443,14 @@ impl Controller {
             }
             // Restart the cycle from green.
             Mode::Traffic => self.start_phase(Light::Green, self.settings.traffic_green, now),
-            Mode::FlashRed | Mode::FlashYellow | Mode::Off => {}
+            Mode::FlashRed
+            | Mode::FlashYellow
+            | Mode::Off
+            | Mode::Color
+            | Mode::Rainbow
+            | Mode::Party
+            | Mode::Music
+            | Mode::Mirror => {}
         }
     }
 
@@ -397,12 +518,60 @@ mod tests {
     }
 
     #[test]
-    fn mode_button_visits_every_mode_and_wraps() {
-        let mut mode = Mode::Traffic;
-        for _ in 0..Mode::ALL.len() {
-            mode = mode.next();
+    fn mode_button_visits_every_signal_mode_and_wraps() {
+        let mut c = controller();
+        let mut seen = vec![c.mode()];
+        for _ in 0..7 {
+            c.handle(Command::NextMode, secs(0));
+            seen.push(c.mode());
         }
-        assert_eq!(mode, Mode::Traffic);
+        assert_eq!(
+            seen,
+            [
+                Mode::Traffic,
+                Mode::FlashRed,
+                Mode::FlashYellow,
+                Mode::Countdown,
+                Mode::RedLightGreenLight,
+                Mode::Manual,
+                Mode::Off,
+                Mode::Traffic
+            ]
+        );
+    }
+
+    #[test]
+    fn ignores_modes_it_cannot_run() {
+        let mut c = controller();
+        c.handle(Command::Select(Mode::Rainbow), secs(1));
+        assert_eq!(c.mode(), Mode::Traffic);
+        assert_eq!(c.tick(secs(1)), Lamps::only(Light::Green));
+        c.handle(Command::Brightness, secs(1));
+        assert_eq!(c.mode(), Mode::Traffic);
+    }
+
+    #[test]
+    fn mode_sets() {
+        assert_eq!(ModeSet::SIGNAL.iter().count(), 7);
+        assert_eq!(ModeSet::ALL.iter().collect::<Vec<_>>(), Mode::ALL);
+        assert!(!ModeSet::SIGNAL.contains(Mode::Color));
+        assert!(ModeSet::ALL.contains(Mode::Mirror));
+        assert_eq!(ModeSet::SIGNAL.next_after(Mode::Manual), Mode::Off);
+        assert_eq!(ModeSet::SIGNAL.next_after(Mode::Off), Mode::Traffic);
+        assert_eq!(ModeSet::ALL.next_after(Mode::Manual), Mode::Color);
+        assert_eq!(
+            ModeSet::SIGNAL.next_after(Mode::Party),
+            Mode::Off,
+            "a mode outside the set still has a next one"
+        );
+        assert_eq!(ModeSet::EMPTY.next_after(Mode::Party), Mode::Party);
+        let no_music = ModeSet::ALL.without(Mode::Music);
+        assert!(!no_music.contains(Mode::Music));
+        assert_eq!(no_music.next_after(Mode::Party), Mode::Mirror);
+        assert_eq!(no_music.with(Mode::Music), ModeSet::ALL);
+        for (i, m) in Mode::ALL.iter().enumerate() {
+            assert_eq!(m.index(), i);
+        }
     }
 
     #[test]
