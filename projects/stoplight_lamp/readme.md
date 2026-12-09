@@ -42,10 +42,10 @@ Each command names the light it's for, so the two never both act on one press.
 | ESP32 dev board | have | Any of the 30- or 38-pin boards |
 | WS2812B strip, 60 LED/m, 5 V, IP30 | buy: [BTF-LIGHTING 5 m](https://www.amazon.com/dp/B088BPGMXB), $13.99 | 93 pixels, about 1.55 m. Non-waterproof strip is flat, so the light spreads evenly |
 | 5 V 4 A wall adapter, 5.5 × 2.1 mm plug | buy: [Facmogu](https://www.amazon.com/dp/B087LY41PV), $12.34 | |
-| Female barrel jack | buy: [screw-terminal pigtail](https://www.amazon.com/dp/B0CR8TZ41W), $3.97, or a [panel-mount jack](https://www.amazon.com/dp/B079RCNNCK), $8.99 | The panel jack mounts in the bottom section's back cover |
+| Female barrel jack | buy: [screw-terminal pigtail](https://www.amazon.com/dp/B0CR8TZ41W), $3.97, or a [panel-mount jack](https://www.amazon.com/dp/B079RCNNCK), $8.99 | The panel jack mounts in the bottom section's floor |
 | 1000 µF capacitor, 10 V or more | in the capacitor kit on the shopping list | Across the strip's 5 V and GND where power enters |
 | 330 Ω resistor | have | In the data line |
-| 12 × 12 mm tactile button | have (ID 001) | Through the bottom section's back cover |
+| 12 × 12 mm tactile button | have (ID 001) | In the bottom section's floor |
 | INMP441 I2S microphone (optional) | on the shopping list: [AITRIP 3-pack](https://www.amazon.com/dp/B0972XP1YS), $8.28 | For Music party. See [Microphone](#microphone-optional) |
 | 74AHCT125 level shifter | optional: [10 pcs](https://www.amazon.com/dp/B08R6BCSYC), $7.99 | Only if the first pixel flickers. See [Data level](#data-level) |
 | 22 AWG wire, JST-XH plugs, heat shrink | have | |
@@ -83,7 +83,7 @@ ESP32 GPIO32 ──► INMP441 SCK,  GPIO25 ──► WS,  GPIO33 ◄── SD
 An INMP441 adds **Music party**. The lamp checks for it by itself: once the microphone sends anything, the lamp tells the remote, and Music party appears in the remote's menu (and in the button's mode cycle). A lamp without one simply never offers it.
 
 - **L/R to GND** puts the microphone in the left slot. The firmware reads both slots and adds them, so tying L/R to 3.3 V works too.
-- **Where:** in the bottom section, behind a 3 mm hole in the floor or back cover, with the side of the module that has the small hole in its board facing the opening. A foam or hot-glue ring round the hole seals it, so the microphone hears the room, not the inside of the box. Keep it away from the barrel jack's leads.
+- **Where:** in the bottom section, over the 3 mm sound hole in its floor, with the side of the module that has the small hole in its board facing the opening. A foam or hot-glue ring round the hole seals it, so the microphone hears the room, not the inside of the box. Keep it away from the barrel jack's leads.
 - **Wires:** 20 cm or less. The Dupont leads that come with it are fine for testing.
 - **Sensitivity:** it ignores anything quieter than about 48 dB SPL (a quiet room), and follows the music's loudness over a few seconds, so it pulses the same at low or high volume. To make it more or less eager, change `QUIET_ENERGY` and `BEAT_RATIO` in [`music.rs`](../../crates/stoplight-lamp-logic/src/music.rs).
 - **Beats** come from the bass, below about 150 Hz, where kick drums are. Music without a steady bass still pulses with the loudness, and the colors drift when no beat comes for 2 seconds.
@@ -106,7 +106,7 @@ If the first pixel flickers or shows wrong colors, add the 74AHCT125 between GPI
 
 - **Colors** are `Palette::SIGNAL`: red 255,0,0; yellow 255,110,0 (amber, not RGB's lime yellow); green 0,255,110 (a signal's blue-green). Tune them by eye through the printed lens.
 - **Current limit:** every frame is checked against `LAMP_POWER` (2.5 A for the strip) and dimmed evenly if it would draw more. One full lens draws about 0.9 A, so a signal mode never reaches it; Color in white, Rainbow, Party and Music party light all three lenses and can. In Music party the limit only shows on the beat's flash, which then peaks a little lower.
-- **Why 2.5 A, not the supply's 3.5 A:** each section is a closed PLA box. At 2.5 A the strip makes about 4 W of heat per section with all three lenses lit, which should keep the inside well below where PLA softens (about 55 °C) and strip adhesive lets go. That's an estimate: on the test section, run Rainbow for an hour and feel the back. To raise the limit, print the sections in PETG or add vents first.
+- **Why 2.5 A, not the supply's 3.5 A:** each section is a closed PLA box. At 2.5 A the strip makes about 4 W of heat per section with all three lenses lit, which should keep the inside well below where PLA softens (about 55 °C) and strip adhesive lets go. That's an estimate: on the test section, run Rainbow for an hour and feel the back. The printed backplates have vents at the top and bottom of each section. To raise the limit, run that test with them on first, or print the sections in PETG.
 
 The mode, pixel, button and copying logic is unit-tested on the host (`mise run test`).
 
