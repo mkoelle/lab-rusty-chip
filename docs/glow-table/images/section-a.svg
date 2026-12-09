@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="641" height="232" viewBox="0 0 641 232" role="img" aria-label="Section through the edge, version A: 1 ¾ inches under the top, inside the 2 inch limit."><style>svg{
+  --bg:#eef1f0; --paper:#f8faf9; --ink:#17212a; --muted:#56636c; --line:#c8d0d1; --edge:#4c5a62;
+  --stone:#f6f7f4; --stone-2:#dfe2de; --stone-3:#e9ebe7; --vein:#c3c9ca;
+  --acr:#cfe1e4; --acr-2:#b7cfd3; --acr-3:#c3d8dc;
+  --backer:#fbfbf8; --backer-2:#e2e2dc; --alu:#c3cacf; --alu-2:#9da7ad; --alu-3:#b0b9be; --strip:#f4f4f0; --strip-2:#cfd0c9;
+  --wood:#c99467; --wood-2:#a9764c; --wood-3:#b88456; --wood-i:#8e623d;
+  --pcb:#2f7a52; --pcb2:#2b5f86; --pcb-d:#24603f; --pcb2-d:#204a69; --chip:#1b2227; --on-pcb:#ffffff;
+  --ir:#9b3d8f; --power:#c4452d; --data:#2f6fd6; --accent:#0e8f8a; --limit:#c4452d;
+  --night:#1c2327; --cup:rgba(255,255,255,.55);
+  --have:#dbeee4; --have-ink:#1f6b45; --buy:#f6e5cf; --buy-ink:#8a5414; --make:#e4e2f4; --make-ink:#4b3f8f;
+  --f-display:"Helvetica Neue", Arial, sans-serif;
+  --f-mono:"IBM Plex Mono", ui-monospace, Menlo, monospace;
+}/* drawing classes */
+.ed{stroke:var(--edge);stroke-width:.7;stroke-linejoin:round}
+.slab-t{fill:var(--stone)} .slab-f{fill:var(--stone-2)} .slab-s{fill:var(--stone-3)}
+.acr-t{fill:var(--acr);fill-opacity:.85} .acr-f{fill:var(--acr-2)} .acr-s{fill:var(--acr-3)}
+.backer-t{fill:var(--backer)} .backer-f{fill:var(--backer-2)} .backer-s{fill:var(--backer-2)}
+.alu-t{fill:var(--alu)} .alu-f{fill:var(--alu-2)} .alu-s{fill:var(--alu-3)}
+.wood-t{fill:var(--wood)} .wood-f{fill:var(--wood-2)} .wood-s{fill:var(--wood-3)} .wood-i,.wood-i2{fill:var(--wood-i)}
+.leg-t{fill:var(--wood)} .leg-f{fill:var(--wood-2)} .leg-s{fill:var(--wood-3)}
+.pcb-t{fill:var(--pcb)} .pcb-f,.pcb-s{fill:var(--pcb-d)}
+.pcb2-t{fill:var(--pcb2)} .pcb2-f,.pcb2-s{fill:var(--pcb2-d)}
+.post-t,.post-f,.post-s{fill:var(--alu-2)}
+.chip{fill:var(--chip)}
+.vein{fill:none;stroke:var(--vein);stroke-width:.12;stroke-linecap:round}
+.ircell{fill:var(--ir)} .irpt{fill:var(--chip)}
+.bus{stroke:var(--power);stroke-width:2.2;stroke-linecap:round}
+.jack{fill:var(--chip);stroke:var(--edge);stroke-width:.6}
+.dot{fill:var(--ink)}
+.leader{fill:none;stroke:var(--muted);stroke-width:.9}
+.lbl{font:600 13.5px var(--f-display);fill:var(--ink)}
+.spec{font:400 11.5px var(--f-mono);fill:var(--muted)}
+.night{fill:var(--night)}
+.cup{fill:rgba(255,255,255,.05);stroke:var(--cup);stroke-width:.16}
+.pl-slab{fill:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:4 3}
+.pl-apron{fill:var(--wood);fill-opacity:.55}
+.pl-backer{fill:var(--backer);stroke:var(--line)}
+.pl-alu{fill:var(--alu);fill-opacity:.7}
+.pl-px{fill:var(--accent)}
+.pl-data{fill:none;stroke:var(--data);stroke-width:1.3}
+.pl-data.dash,.pl-bus.dash{stroke-dasharray:5 3}
+.pl-bus{stroke:var(--power);stroke-width:2.4;fill:none}
+.pl-bus.thin{stroke-width:1.2}
+.pl-sig{stroke:var(--ir);stroke-width:1;stroke-dasharray:3 2;fill:none}
+.pl-ir{fill:var(--ir)} .pl-irpt{fill:var(--chip)}
+.pl-pcb{fill:var(--pcb)} .pl-pcb2{fill:var(--pcb2)}
+.pl-jack{fill:var(--chip)}
+.pl-in{font:600 10px var(--f-mono);fill:var(--on-pcb)}
+.arrowhead{fill:var(--data)}
+.dim{stroke:var(--muted);stroke-width:1;fill:none}
+.dim.strong{stroke:var(--ink);stroke-width:1.4}
+.ext{stroke:var(--muted);stroke-width:.7}
+.dimt{font:500 11.5px var(--f-mono);fill:var(--muted)}
+.dimt.strong{font-weight:600;fill:var(--ink);font-size:12.5px}
+.cone{fill:var(--accent);fill-opacity:.16}
+.sec-slab{fill:var(--stone);stroke:var(--edge);stroke-width:.8}
+.sec-glow{fill:var(--accent);fill-opacity:.1}
+.sec-acr{fill:var(--acr);stroke:var(--edge);stroke-width:.6}
+.sec-wood{fill:var(--wood);stroke:var(--edge);stroke-width:.8}
+.sec-wood2{fill:var(--wood-3);stroke:var(--edge);stroke-width:.8}
+.sec-backer{fill:var(--backer);stroke:var(--edge);stroke-width:.8}
+.sec-alu{fill:var(--alu);stroke:var(--edge);stroke-width:.6}
+.sec-led{fill:var(--accent)}
+.sec-ir{fill:var(--ir)}
+.sec-post{fill:var(--alu-2)}
+.lead{stroke:var(--muted);stroke-width:1;fill:none}
+.screw{stroke:var(--chip);stroke-width:2}
+.brk{fill:none;stroke:var(--muted);stroke-width:1}
+.limit{stroke:var(--limit);stroke-width:1.4;stroke-dasharray:6 4}
+.limt{font:600 11.5px var(--f-mono);fill:var(--limit)}
+
+.strip-t{fill:var(--strip)} .strip-f,.strip-s{fill:var(--strip-2)}
+.pl-strip{fill:var(--strip);stroke:var(--line);stroke-width:.6}
+.sec-strip{fill:var(--strip);stroke:var(--edge);stroke-width:.6}
+.ptag{fill:var(--ink)} .ptag-t{font:600 10px var(--f-mono);fill:var(--bg)}
+.parts td.cost{font-family:var(--f-mono);white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+.parts th.cost{text-align:right}
+.est{font:500 10.5px var(--f-mono);color:var(--muted);margin-left:6px}
+.parts tfoot td,.parts tfoot th{font-weight:600;border-top:2px solid var(--ink);padding-top:12px}
+.parts tfoot td.cost{font-size:15px}
+.costline{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:baseline}
+.costline .big{font:700 34px/1 var(--f-display);font-stretch:108%;font-variant-numeric:tabular-nums}
+.costline p{color:var(--muted);font-size:14.5px}
+.sources{font-size:13.5px;color:var(--muted);display:grid;gap:4px;padding-left:20px;margin:0}
+.sources a{color:var(--accent)}
+.parts td a{color:var(--ink);text-decoration-color:var(--accent);text-underline-offset:3px}
+.amz{font:600 12.5px/1 var(--f-mono);color:var(--accent);white-space:nowrap}
+.poc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:20px}
+.poc-grid h3{margin-bottom:8px}
+.buylist{display:grid;gap:8px;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:16px 18px}
+.buylist p{color:var(--muted);font-size:14px}
+.buylist ol{margin:4px 0 0;padding-left:22px;display:grid;gap:5px;columns:auto}
+.buylist a{color:var(--ink);text-decoration-color:var(--accent);text-underline-offset:3px}
+.buylist .qty{font:500 12.5px var(--f-mono);color:var(--muted)}
+</style><rect width="641" height="232" fill="#f8faf9"/><defs><marker id="tkA" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="8" markerHeight="8" orient="auto"><line class="dim" x1="5" y1="0" x2="5" y2="10"/></marker></defs><polygon class="cone" points="153.1,167.5 161.7,167.5 233.0,86.5 91.5,86.5"/><polygon class="cone" points="223.9,167.5 232.5,167.5 303.8,86.5 152.6,86.5"/><polygon class="cone" points="294.8,167.5 303.4,167.5 374.7,86.5 223.5,86.5"/><polygon class="cone" points="365.6,167.5 374.2,167.5 423.6,86.5 294.3,86.5"/><rect class="sec-slab" x="24.0" y="46.0" width="399.6" height="40.5"/><rect class="sec-glow" x="91.5" y="46.0" width="332.1" height="40.5"/><rect class="sec-acr" x="51.0" y="86.5" width="372.6" height="6.8"/><rect class="sec-wood" x="51.0" y="93.2" width="40.5" height="87.8"/><rect class="sec-wood2" x="91.5" y="133.8" width="40.5" height="40.5"/><rect class="sec-backer" x="91.5" y="174.2" width="332.1" height="6.8"/><line class="screw" x1="111.5" y1="181.0" x2="111.5" y2="147.2"/><rect class="sec-strip" x="146.6" y="170.7" width="21.6" height="3.5"/><rect class="sec-led" x="152.0" y="167.5" width="10.8" height="3.2"/><rect class="sec-strip" x="217.4" y="170.7" width="21.6" height="3.5"/><rect class="sec-led" x="222.8" y="167.5" width="10.8" height="3.2"/><rect class="sec-strip" x="288.3" y="170.7" width="21.6" height="3.5"/><rect class="sec-led" x="293.7" y="167.5" width="10.8" height="3.2"/><rect class="sec-strip" x="359.1" y="170.7" width="21.6" height="3.5"/><rect class="sec-led" x="364.5" y="167.5" width="10.8" height="3.2"/><rect class="sec-ir" x="189.0" y="86.5" width="7.6" height="11.9" rx="2"/><path class="lead" d="M191.2,98.4 V122.7 M194.4,98.4 V122.7"/><path class="brk" d="M423.6,37.9 l-5,21.6 l10,21.6 l-5,21.6 V189.1"/><line class="limit" x1="24.0" y1="194.5" x2="593.6" y2="194.5"/><text class="limt" x="593.6" y="209.5" text-anchor="end">2 in limit</text><line class="dim" x1="449.6" y1="46.0" x2="449.6" y2="86.5" marker-start="url(#tkA)" marker-end="url(#tkA)"/><line class="ext" x1="441.6" y1="46.0" x2="453.6" y2="46.0"/><line class="ext" x1="441.6" y1="86.5" x2="453.6" y2="86.5"/><text class="dimt" x="457.6" y="70.2">¾ top</text><line class="dim" x1="449.6" y1="86.5" x2="449.6" y2="93.2" marker-start="url(#tkA)" marker-end="url(#tkA)"/><line class="ext" x1="441.6" y1="86.5" x2="453.6" y2="86.5"/><line class="ext" x1="441.6" y1="93.2" x2="453.6" y2="93.2"/><text class="dimt" x="457.6" y="93.9">⅛ acrylic</text><line class="dim" x1="449.6" y1="93.2" x2="449.6" y2="167.5" marker-start="url(#tkA)" marker-end="url(#tkA)"/><line class="ext" x1="441.6" y1="93.2" x2="453.6" y2="93.2"/><line class="ext" x1="441.6" y1="167.5" x2="453.6" y2="167.5"/><text class="dimt" x="457.6" y="134.4">1 ⅜ gap</text><line class="dim" x1="449.6" y1="167.5" x2="449.6" y2="181.0" marker-start="url(#tkA)" marker-end="url(#tkA)"/><line class="ext" x1="441.6" y1="167.5" x2="453.6" y2="167.5"/><line class="ext" x1="441.6" y1="181.0" x2="453.6" y2="181.0"/><text class="dimt" x="457.6" y="178.2">¼ strip + backer</text><line class="dim strong" x1="561.6" y1="86.5" x2="561.6" y2="181.0" marker-start="url(#tkA)" marker-end="url(#tkA)"/><line class="ext" x1="553.6" y1="86.5" x2="565.6" y2="86.5"/><line class="ext" x1="553.6" y1="181.0" x2="565.6" y2="181.0"/><text class="dimt strong" x="569.6" y="137.8">1 ¾ in</text><polyline class="leader" points="192.8,93.0 222.8,27.1"/><circle class="dot" cx="192.8" cy="93.0" r="2"/><text class="spec" x="226.8" y="31.1" text-anchor="start">IR cell through a hole in the acrylic</text><polyline class="leader" points="71.0,120.2 63.0,214.5"/><circle class="dot" cx="71.0" cy="120.2" r="2"/><text class="spec" x="67.0" y="218.5" text-anchor="start">apron</text><polyline class="leader" points="111.5,153.7 141.5,214.5"/><circle class="dot" cx="111.5" cy="153.7" r="2"/><text class="spec" x="145.5" y="218.5" text-anchor="start">cleat</text><polyline class="leader" points="369.9,170.7 359.9,214.5"/><circle class="dot" cx="369.9" cy="170.7" r="2"/><text class="spec" x="355.9" y="218.5" text-anchor="end">LED strip</text></svg>
