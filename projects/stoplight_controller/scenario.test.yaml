@@ -1,0 +1,76 @@
+# Wokwi scenario test: `mise run test-sim stoplight_controller` locally, or the wokwi job in CI.
+# btn1 = Mode (GPIO19), btn2 = Action (GPIO18); LEDs stand in for the relays:
+# red GPIO25, yellow GPIO26, green GPIO27.
+# Each press is held until its message appears, because the firmware's frames run slower in the simulator.
+name: Stoplight controller
+version: 1
+author: rusty-chip
+
+steps:
+  - wait-serial: "Stoplight controller ready, mode: Traffic"
+
+  # Traffic starts on green, then moves to yellow
+  - wait-serial: "Lamps: green"
+  - expect-pin:
+      part-id: esp
+      name: "27"
+      value: 1
+  - wait-serial: "Lamps: yellow"
+  - expect-pin:
+      part-id: esp
+      name: "26"
+      value: 1
+
+  # Mode button: flashing red
+  - set-control:
+      part-id: btn1
+      name: pressed
+      value: 1
+  - wait-serial: "Mode: Flashing red"
+  - set-control:
+      part-id: btn1
+      name: pressed
+      value: 0
+  - wait-serial: "Lamps: red"
+  - expect-pin:
+      part-id: esp
+      name: "25"
+      value: 1
+  - wait-serial: "Lamps: off"
+
+  # Two more presses: flashing yellow, then countdown, which waits dark
+  - set-control:
+      part-id: btn1
+      name: pressed
+      value: 1
+  - wait-serial: "Mode: Flashing yellow"
+  - set-control:
+      part-id: btn1
+      name: pressed
+      value: 0
+  - delay: 100ms
+  - set-control:
+      part-id: btn1
+      name: pressed
+      value: 1
+  - wait-serial: "Mode: Countdown"
+  - set-control:
+      part-id: btn1
+      name: pressed
+      value: 0
+
+  # Action starts the countdown on green
+  - set-control:
+      part-id: btn2
+      name: pressed
+      value: 1
+  - wait-serial: "Action"
+  - set-control:
+      part-id: btn2
+      name: pressed
+      value: 0
+  - wait-serial: "Lamps: green"
+  - expect-pin:
+      part-id: esp
+      name: "27"
+      value: 1

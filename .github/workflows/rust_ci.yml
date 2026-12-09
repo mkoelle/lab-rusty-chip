@@ -88,7 +88,7 @@ jobs:
       fail-fast: false
       matrix:
         # Projects with a scenario.test.yaml
-        project: [atomizer, stoplight_button]
+        project: [atomizer, stoplight_button, stoplight_controller, stoplight_lamp]
     env:
       WOKWI_CLI_TOKEN: ${{ secrets.WOKWI_CLI_TOKEN }}
     steps:

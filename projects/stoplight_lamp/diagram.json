@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "author": "Mark Koelle",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 96, "left": -148.76, "attrs": {} },
+    { "type": "wokwi-led-ring", "id": "red", "top": -364.8, "left": 48, "attrs": { "pixels": "31" } },
+    { "type": "wokwi-led-ring", "id": "yellow", "top": -192, "left": 48, "attrs": { "pixels": "31" } },
+    { "type": "wokwi-led-ring", "id": "green", "top": -19.2, "left": 48, "attrs": { "pixels": "31" } },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn",
+      "top": 278.4,
+      "left": -48,
+      "attrs": { "color": "white", "bounce": "1" }
+    }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+    [ "esp:16", "green:DIN", "green", [] ],
+    [ "green:DOUT", "yellow:DIN", "green", [] ],
+    [ "yellow:DOUT", "red:DIN", "green", [] ],
+    [ "esp:5V", "green:VCC", "red", [] ],
+    [ "esp:5V", "yellow:VCC", "red", [] ],
+    [ "esp:5V", "red:VCC", "red", [] ],
+    [ "esp:GND.1", "green:GND", "black", [] ],
+    [ "esp:GND.1", "yellow:GND", "black", [] ],
+    [ "esp:GND.1", "red:GND", "black", [] ],
+    [ "esp:19", "btn:1.l", "blue", [] ],
+    [ "esp:GND.2", "btn:2.l", "black", [] ]
+  ],
+  "dependencies": {}
+}

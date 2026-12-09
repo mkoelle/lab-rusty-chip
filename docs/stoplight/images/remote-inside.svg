@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="577" viewBox="0 0 760 577" role="img" aria-label="Inside the remote, seen from the front: battery behind the display in the head, trigger below it, button board at the front of the handle, ESP32 at the back of the handle with its USB-C port at the bottom end, and the power switch."><style>svg{
+  --bg:#eef0ec; --paper:#fafbf8; --ink:#1b2126; --muted:#5a646b; --line:#c9cfcc; --edge:#3e4950;
+  --shell:#e2e5e0; --shell-2:#d3d7d1; --ring:#b9c3c9; --track:#8e9ca5; --screen:#151a1d;
+  --accent:#c77800; --red:#d8392b; --yellow:#e9b10c; --green:#1f9e57;
+  --c-bat:#7aa6d6; --c-disp:#6c7a84; --c-btn:#3f9a6a; --c-esp:#2b5f86; --c-tp:#8c5bb0; --c-vib:#c77800;
+  --f-sans:"Helvetica Neue", Arial, sans-serif;
+  --f-mono:ui-monospace, Menlo, Consolas, monospace;
+}/* drawing classes */
+.shell{fill:var(--shell);stroke:var(--edge);stroke-width:1.2}
+.shell.back{fill:var(--shell-2)}
+.shell.ghost{fill:var(--paper);stroke-dasharray:5 3}
+.ring{fill:none;stroke:var(--ring)}
+.ghostring{opacity:.35}
+.track{fill:none;stroke:var(--track)}
+.dead{fill:none;stroke:var(--accent)}
+.slot,.hole,.port{fill:var(--edge)}
+.screen{fill:var(--screen);stroke:var(--edge);stroke-width:1}
+.cdring{fill:none;stroke:var(--green);stroke-width:4;stroke-linecap:round}
+.scrt{font:700 15px var(--f-mono);fill:#ffffff}
+.win-x{fill:none;stroke:var(--edge);stroke-dasharray:3 2}
+.cap{stroke:var(--edge);stroke-width:1}
+.ringside{fill:var(--track)}
+.trigger{fill:var(--red);stroke:var(--edge);stroke-width:1}
+.trigger-in{fill:none;stroke:var(--edge);stroke-width:1;stroke-dasharray:2 2}
+.toggle{fill:var(--edge)}
+.screw{fill:var(--shell);stroke:var(--edge);stroke-width:1}
+.screw-in{fill:var(--edge)}
+.c-bat,.c-disp,.c-hdr,.c-trig,.c-btn,.c-sw,.c-esp,.c-tp,.c-vib,.c-tog{fill-opacity:.18;stroke-width:1.4;stroke-dasharray:5 3}
+.c-bat{fill:var(--c-bat);stroke:var(--c-bat)} .c-disp{fill:var(--c-disp);stroke:var(--c-disp)} .c-hdr{fill:var(--c-disp);stroke:var(--c-disp)}
+.c-trig{fill:var(--red);stroke:var(--red)} .c-btn{fill:var(--c-btn);stroke:var(--c-btn)} .c-sw{fill:var(--c-btn);stroke:var(--c-btn);stroke-dasharray:none}
+.c-esp{fill:var(--c-esp);stroke:var(--c-esp)} .c-tp{fill:var(--c-tp);stroke:var(--c-tp)} .c-vib{fill:var(--c-vib);stroke:var(--c-vib)} .c-tog{fill:var(--edge);stroke:var(--edge)}
+.c-tail{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-dasharray:4 3}
+.x-shell{fill:var(--shell);stroke:var(--edge)} .x-ring{fill:var(--track)} .x-cap{fill:var(--yellow)}
+.x-disp{fill:var(--c-disp)} .x-btn{fill:var(--c-btn)} .x-tp{fill:var(--c-tp)} .x-bat{fill:var(--c-bat)} .x-esp{fill:var(--c-esp)}
+.x-vib{fill:var(--c-vib)} .x-trig{fill:var(--red)}
+.dot{fill:var(--ink)}
+.leader{fill:none;stroke:var(--muted);stroke-width:.9}
+.lbl{font:700 13px var(--f-sans);fill:var(--ink)}
+.spec{font:400 11.5px var(--f-mono);fill:var(--muted)}
+.vt{font:700 12px var(--f-mono);letter-spacing:.1em;text-transform:uppercase;fill:var(--muted)}
+.dim{stroke:var(--muted);stroke-width:1;fill:none}
+.dimt{font:500 11.5px var(--f-mono);fill:var(--muted)}
+.bezel{fill:var(--shell);stroke:var(--edge);stroke-width:1.2}
+.pct{font:800 44px var(--f-sans);fill:#ffffff}
+.pcts{font:600 14px var(--f-mono);fill:#aeb8be;letter-spacing:.06em}
+</style><rect width="760" height="577" fill="#fafbf8"/><defs><marker id="tk" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="8" markerHeight="8" orient="auto"><line class="dim" x1="5" y1="0" x2="5" y2="10"/></marker><radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#1f9e57" stop-opacity="1"/><stop offset="70%" stop-color="#1f9e57" stop-opacity=".55"/><stop offset="100%" stop-color="#1f9e57" stop-opacity="0"/></radialGradient></defs><path class="shell ghost" d="M256.8,237.9 L256.8,516.2 Q256.8,547.4 225.6,547.4 L194.4,547.4 Q163.2,547.4 163.2,516.2 L163.2,237.9 A109.2,109.2 0 1 1 256.8,237.9 Z"/><circle class="ring ghostring" cx="210.0" cy="139.2" r="64.8" stroke-width="41.2"/><rect class="c-bat" x="132.0" y="101.5" width="156.0" height="91.0" rx="3"/><circle class="c-disp" cx="210.0" cy="139.2" r="50.7"/><rect class="c-hdr" x="186.6" y="84.6" width="46.8" height="10.4" rx="3"/><circle class="c-trig" cx="210.0" cy="219.8" r="20.8"/><rect class="c-btn" x="171.0" y="264.0" width="78.0" height="156.0" rx="3"/><rect class="c-sw" x="194.4" y="277.0" width="31.2" height="31.2" rx="3"/><rect class="c-sw" x="194.4" y="326.4" width="31.2" height="31.2" rx="3"/><rect class="c-sw" x="194.4" y="375.8" width="31.2" height="31.2" rx="3"/><rect class="c-esp" x="177.0" y="412.2" width="66.0" height="130.0" rx="3"/><circle class="c-vib" cx="210.0" cy="342.0" r="13.0"/><path class="c-tail" d="M210.0,227.2 C236.0,248.4 241.2,269.2 236.0,404.4"/><polyline class="leader" points="245.5,105.4 343.2,105.4"/><circle class="dot" cx="245.5" cy="105.4" r="2.2"/><text class="lbl" x="348.2" y="109.4" text-anchor="start">Display module</text><text class="spec" x="348.2" y="123.4" text-anchor="start">about Ø39, header at the top</text><polyline class="leader" points="284.0,108.0 343.2,145.4"/><circle class="dot" cx="284.0" cy="108.0" r="2.2"/><text class="lbl" x="348.2" y="149.4" text-anchor="start">Battery, behind the display</text><text class="spec" x="348.2" y="163.4" text-anchor="start">LiPo 2000 mAh, about 60 × 35 × 9</text><polyline class="leader" points="230.8,219.8 343.2,219.8"/><circle class="dot" cx="230.8" cy="219.8" r="2.2"/><text class="lbl" x="348.2" y="223.8" text-anchor="start">Trigger body</text><text class="spec" x="348.2" y="237.8" text-anchor="start">Ø16 hole, ≤ 20 deep</text><polyline class="leader" points="249.0,290.0 343.2,290.0"/><circle class="dot" cx="249.0" cy="290.0" r="2.2"/><text class="lbl" x="348.2" y="294.0" text-anchor="start">Button board, front half</text><text class="spec" x="348.2" y="308.0" text-anchor="start">3 × 12 mm switches on perfboard</text><polyline class="leader" points="233.4,316.0 343.2,330.0"/><circle class="dot" cx="233.4" cy="316.0" r="2.2"/><text class="lbl" x="348.2" y="334.0" text-anchor="start">Ring tail to the ESP32</text><text class="spec" x="348.2" y="348.0" text-anchor="start">3 wires: 3.3 V, wiper, GND</text><polyline class="leader" points="223.0,342.0 343.2,370.0"/><circle class="dot" cx="223.0" cy="342.0" r="2.2"/><text class="lbl" x="348.2" y="374.0" text-anchor="start">Vibration motor, at the palm</text><text class="spec" x="348.2" y="388.0" text-anchor="start">Ø10 coin, on the back wall</text><polyline class="leader" points="243.0,446.0 343.2,446.0"/><circle class="dot" cx="243.0" cy="446.0" r="2.2"/><text class="lbl" x="348.2" y="450.0" text-anchor="start">ESP32 Lite, back half</text><text class="spec" x="348.2" y="464.0" text-anchor="start">charges and flashes over its USB-C</text></svg>

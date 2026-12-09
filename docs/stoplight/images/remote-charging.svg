@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="260" viewBox="0 0 260 260" role="img" aria-label="Charging screen: a ring 73 percent full, a lightning bolt and the percentage."><style>svg{
+  --bg:#eef0ec; --paper:#fafbf8; --ink:#1b2126; --muted:#5a646b; --line:#c9cfcc; --edge:#3e4950;
+  --shell:#e2e5e0; --shell-2:#d3d7d1; --ring:#b9c3c9; --track:#8e9ca5; --screen:#151a1d;
+  --accent:#c77800; --red:#d8392b; --yellow:#e9b10c; --green:#1f9e57;
+  --c-bat:#7aa6d6; --c-disp:#6c7a84; --c-btn:#3f9a6a; --c-esp:#2b5f86; --c-tp:#8c5bb0; --c-vib:#c77800;
+  --f-sans:"Helvetica Neue", Arial, sans-serif;
+  --f-mono:ui-monospace, Menlo, Consolas, monospace;
+}/* drawing classes */
+.shell{fill:var(--shell);stroke:var(--edge);stroke-width:1.2}
+.shell.back{fill:var(--shell-2)}
+.shell.ghost{fill:var(--paper);stroke-dasharray:5 3}
+.ring{fill:none;stroke:var(--ring)}
+.ghostring{opacity:.35}
+.track{fill:none;stroke:var(--track)}
+.dead{fill:none;stroke:var(--accent)}
+.slot,.hole,.port{fill:var(--edge)}
+.screen{fill:var(--screen);stroke:var(--edge);stroke-width:1}
+.cdring{fill:none;stroke:var(--green);stroke-width:4;stroke-linecap:round}
+.scrt{font:700 15px var(--f-mono);fill:#ffffff}
+.win-x{fill:none;stroke:var(--edge);stroke-dasharray:3 2}
+.cap{stroke:var(--edge);stroke-width:1}
+.ringside{fill:var(--track)}
+.trigger{fill:var(--red);stroke:var(--edge);stroke-width:1}
+.trigger-in{fill:none;stroke:var(--edge);stroke-width:1;stroke-dasharray:2 2}
+.toggle{fill:var(--edge)}
+.screw{fill:var(--shell);stroke:var(--edge);stroke-width:1}
+.screw-in{fill:var(--edge)}
+.c-bat,.c-disp,.c-hdr,.c-trig,.c-btn,.c-sw,.c-esp,.c-tp,.c-vib,.c-tog{fill-opacity:.18;stroke-width:1.4;stroke-dasharray:5 3}
+.c-bat{fill:var(--c-bat);stroke:var(--c-bat)} .c-disp{fill:var(--c-disp);stroke:var(--c-disp)} .c-hdr{fill:var(--c-disp);stroke:var(--c-disp)}
+.c-trig{fill:var(--red);stroke:var(--red)} .c-btn{fill:var(--c-btn);stroke:var(--c-btn)} .c-sw{fill:var(--c-btn);stroke:var(--c-btn);stroke-dasharray:none}
+.c-esp{fill:var(--c-esp);stroke:var(--c-esp)} .c-tp{fill:var(--c-tp);stroke:var(--c-tp)} .c-vib{fill:var(--c-vib);stroke:var(--c-vib)} .c-tog{fill:var(--edge);stroke:var(--edge)}
+.c-tail{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-dasharray:4 3}
+.x-shell{fill:var(--shell);stroke:var(--edge)} .x-ring{fill:var(--track)} .x-cap{fill:var(--yellow)}
+.x-disp{fill:var(--c-disp)} .x-btn{fill:var(--c-btn)} .x-tp{fill:var(--c-tp)} .x-bat{fill:var(--c-bat)} .x-esp{fill:var(--c-esp)}
+.x-vib{fill:var(--c-vib)} .x-trig{fill:var(--red)}
+.dot{fill:var(--ink)}
+.leader{fill:none;stroke:var(--muted);stroke-width:.9}
+.lbl{font:700 13px var(--f-sans);fill:var(--ink)}
+.spec{font:400 11.5px var(--f-mono);fill:var(--muted)}
+.vt{font:700 12px var(--f-mono);letter-spacing:.1em;text-transform:uppercase;fill:var(--muted)}
+.dim{stroke:var(--muted);stroke-width:1;fill:none}
+.dimt{font:500 11.5px var(--f-mono);fill:var(--muted)}
+.bezel{fill:var(--shell);stroke:var(--edge);stroke-width:1.2}
+.pct{font:800 44px var(--f-sans);fill:#ffffff}
+.pcts{font:600 14px var(--f-mono);fill:#aeb8be;letter-spacing:.06em}
+</style><rect width="260" height="260" fill="#fafbf8"/><circle cx="130.0" cy="130.0" r="120" class="bezel"/><circle cx="130.0" cy="130.0" r="112" class="screen"/><circle cx="130.0" cy="130.0" r="96" fill="none" stroke="#2a3136" stroke-width="12"/><path d="M130.0,34.0 A96,96 0 1 1 34.8,142.0" fill="none" stroke="#1f9e57" stroke-width="12" stroke-linecap="round"/><path d="M136,58 L112,104 L128,104 L118,140 L146,90 L130,90 L140,58 Z" fill="#1f9e57" transform="translate(-6,-6)"/><text x="130.0" y="164.0" text-anchor="middle" class="pct">73%</text><text x="130.0" y="188.0" text-anchor="middle" class="pcts">Charging</text></svg>

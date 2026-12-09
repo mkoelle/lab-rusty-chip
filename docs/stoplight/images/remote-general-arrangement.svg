@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="577" viewBox="0 0 1060 577" role="img" aria-label="General arrangement of the remote: a round head 84 mm across with the touch ring and display, on a handle 36 by 28 mm, 199 mm long overall; Simon buttons on the front of the handle, a trigger button on the back of the head, and one USB-C port at the bottom."><style>svg{
+  --bg:#eef0ec; --paper:#fafbf8; --ink:#1b2126; --muted:#5a646b; --line:#c9cfcc; --edge:#3e4950;
+  --shell:#e2e5e0; --shell-2:#d3d7d1; --ring:#b9c3c9; --track:#8e9ca5; --screen:#151a1d;
+  --accent:#c77800; --red:#d8392b; --yellow:#e9b10c; --green:#1f9e57;
+  --c-bat:#7aa6d6; --c-disp:#6c7a84; --c-btn:#3f9a6a; --c-esp:#2b5f86; --c-tp:#8c5bb0; --c-vib:#c77800;
+  --f-sans:"Helvetica Neue", Arial, sans-serif;
+  --f-mono:ui-monospace, Menlo, Consolas, monospace;
+}/* drawing classes */
+.shell{fill:var(--shell);stroke:var(--edge);stroke-width:1.2}
+.shell.back{fill:var(--shell-2)}
+.shell.ghost{fill:var(--paper);stroke-dasharray:5 3}
+.ring{fill:none;stroke:var(--ring)}
+.ghostring{opacity:.35}
+.track{fill:none;stroke:var(--track)}
+.dead{fill:none;stroke:var(--accent)}
+.slot,.hole,.port{fill:var(--edge)}
+.screen{fill:var(--screen);stroke:var(--edge);stroke-width:1}
+.cdring{fill:none;stroke:var(--green);stroke-width:4;stroke-linecap:round}
+.scrt{font:700 15px var(--f-mono);fill:#ffffff}
+.win-x{fill:none;stroke:var(--edge);stroke-dasharray:3 2}
+.cap{stroke:var(--edge);stroke-width:1}
+.ringside{fill:var(--track)}
+.trigger{fill:var(--red);stroke:var(--edge);stroke-width:1}
+.trigger-in{fill:none;stroke:var(--edge);stroke-width:1;stroke-dasharray:2 2}
+.toggle{fill:var(--edge)}
+.screw{fill:var(--shell);stroke:var(--edge);stroke-width:1}
+.screw-in{fill:var(--edge)}
+.c-bat,.c-disp,.c-hdr,.c-trig,.c-btn,.c-sw,.c-esp,.c-tp,.c-vib,.c-tog{fill-opacity:.18;stroke-width:1.4;stroke-dasharray:5 3}
+.c-bat{fill:var(--c-bat);stroke:var(--c-bat)} .c-disp{fill:var(--c-disp);stroke:var(--c-disp)} .c-hdr{fill:var(--c-disp);stroke:var(--c-disp)}
+.c-trig{fill:var(--red);stroke:var(--red)} .c-btn{fill:var(--c-btn);stroke:var(--c-btn)} .c-sw{fill:var(--c-btn);stroke:var(--c-btn);stroke-dasharray:none}
+.c-esp{fill:var(--c-esp);stroke:var(--c-esp)} .c-tp{fill:var(--c-tp);stroke:var(--c-tp)} .c-vib{fill:var(--c-vib);stroke:var(--c-vib)} .c-tog{fill:var(--edge);stroke:var(--edge)}
+.c-tail{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-dasharray:4 3}
+.x-shell{fill:var(--shell);stroke:var(--edge)} .x-ring{fill:var(--track)} .x-cap{fill:var(--yellow)}
+.x-disp{fill:var(--c-disp)} .x-btn{fill:var(--c-btn)} .x-tp{fill:var(--c-tp)} .x-bat{fill:var(--c-bat)} .x-esp{fill:var(--c-esp)}
+.x-vib{fill:var(--c-vib)} .x-trig{fill:var(--red)}
+.dot{fill:var(--ink)}
+.leader{fill:none;stroke:var(--muted);stroke-width:.9}
+.lbl{font:700 13px var(--f-sans);fill:var(--ink)}
+.spec{font:400 11.5px var(--f-mono);fill:var(--muted)}
+.vt{font:700 12px var(--f-mono);letter-spacing:.1em;text-transform:uppercase;fill:var(--muted)}
+.dim{stroke:var(--muted);stroke-width:1;fill:none}
+.dimt{font:500 11.5px var(--f-mono);fill:var(--muted)}
+.bezel{fill:var(--shell);stroke:var(--edge);stroke-width:1.2}
+.pct{font:800 44px var(--f-sans);fill:#ffffff}
+.pcts{font:600 14px var(--f-mono);fill:#aeb8be;letter-spacing:.06em}
+</style><rect width="1060" height="577" fill="#fafbf8"/><defs><marker id="tk" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="8" markerHeight="8" orient="auto"><line class="dim" x1="5" y1="0" x2="5" y2="10"/></marker><radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#1f9e57" stop-opacity="1"/><stop offset="70%" stop-color="#1f9e57" stop-opacity=".55"/><stop offset="100%" stop-color="#1f9e57" stop-opacity="0"/></radialGradient></defs><path class="shell" d="M293.2,241.9 L293.2,498.8 Q293.2,527.6 264.4,527.6 L235.6,527.6 Q206.8,527.6 206.8,498.8 L206.8,241.9 A100.8,100.8 0 1 1 293.2,241.9 Z"/><circle class="ring" cx="250.0" cy="150.8" r="59.8" stroke-width="38.0"/><circle class="track" cx="250.0" cy="150.8" r="54.6" stroke-width="15.6"/><path class="dead" d="M246.7,205.3 A54.6,54.6 0 0 0 253.3,205.3" stroke-width="16.6"/><rect class="slot" x="235.6" y="231.1" width="28.8" height="3.8" rx="1"/><circle class="screen" cx="250.0" cy="150.8" r="39.6"/><circle cx="250.0" cy="150.8" r="21.8" fill="url(#glow)"/><path class="cdring" d="M250.0,116.2 A34.6,34.6 0 1 1 216.0,157.3"/><text class="scrt" x="250.0" y="154.8" text-anchor="middle">3:42</text><circle class="cap" cx="250.0" cy="292.4" r="14.4" fill="#d8392b"/><circle class="cap" cx="250.0" cy="338.0" r="14.4" fill="#e9b10c"/><circle class="cap" cx="250.0" cy="383.6" r="14.4" fill="#1f9e57"/><rect class="shell" x="480.0" y="50.0" width="57.6" height="206.3" rx="12.0"/><path class="shell" d="M480.0,232.3 L480.0,508.4 Q480.0,527.6 499.2,527.6 L528.0,527.6 Q547.2,527.6 547.2,508.4 L547.2,275.5 Q547.2,246.7 537.6,232.3 Z"/><rect class="ringside" x="478.6" y="72.0" width="2.4" height="157.7"/><rect x="474.0" y="278.0" width="6.0" height="28.8" rx="2" fill="#d8392b"/><rect x="474.0" y="323.6" width="6.0" height="28.8" rx="2" fill="#e9b10c"/><rect x="474.0" y="369.2" width="6.0" height="28.8" rx="2" fill="#1f9e57"/><rect class="trigger" x="537.6" y="198.8" width="12.0" height="52.8" rx="4"/><rect class="port" x="501.6" y="524.7" width="24.0" height="5.8" rx="2"/><path class="shell back" d="M863.2,241.9 L863.2,498.8 Q863.2,527.6 834.4,527.6 L805.6,527.6 Q776.8,527.6 776.8,498.8 L776.8,241.9 A100.8,100.8 0 1 1 863.2,241.9 Z"/><circle class="trigger" cx="820.0" cy="225.2" r="26.4"/><circle class="trigger-in" cx="820.0" cy="225.2" r="17.2"/><circle class="screw" cx="736.0" cy="150.8" r="6.2"/><circle class="screw-in" cx="736.0" cy="150.8" r="2.6"/><circle class="screw" cx="904.0" cy="150.8" r="6.2"/><circle class="screw-in" cx="904.0" cy="150.8" r="2.6"/><circle class="screw" cx="791.2" cy="350.0" r="6.2"/><circle class="screw-in" cx="791.2" cy="350.0" r="2.6"/><circle class="screw" cx="848.8" cy="350.0" r="6.2"/><circle class="screw-in" cx="848.8" cy="350.0" r="2.6"/><rect class="slot" x="812.8" y="498.8" width="14.4" height="14.4" rx="3"/><text class="vt" x="250.0" y="18" text-anchor="middle">Front</text><text class="vt" x="513.6" y="18" text-anchor="middle">Right side</text><text class="vt" x="820.0" y="18" text-anchor="middle">Back</text><line class="dim" x1="398.8" y1="50.0" x2="398.8" y2="527.6" marker-start="url(#tk)" marker-end="url(#tk)"/><text class="dimt" x="406.8" y="292.8" text-anchor="start">199</text><line class="dim" x1="206.8" y1="549.6" x2="293.2" y2="549.6" marker-start="url(#tk)" marker-end="url(#tk)"/><text class="dimt" x="250.0" y="565.6" text-anchor="middle">36</text><line class="dim" x1="149.2" y1="48.0" x2="350.8" y2="48.0" marker-start="url(#tk)" marker-end="url(#tk)"/><text class="dimt" x="250.0" y="41.0" text-anchor="middle">Ø84</text><line class="dim" x1="480.0" y1="549.6" x2="547.2" y2="549.6" marker-start="url(#tk)" marker-end="url(#tk)"/><text class="dimt" x="513.6" y="565.6" text-anchor="middle">28</text><line class="dim" x1="480.0" y1="48.0" x2="537.6" y2="48.0" marker-start="url(#tk)" marker-end="url(#tk)"/><text class="dimt" x="508.8" y="41.0" text-anchor="middle">24</text><polyline class="leader" points="182.8,179.6 135.2,203.6"/><circle class="dot" cx="182.8" cy="179.6" r="2.2"/><text class="lbl" x="130.2" y="207.6" text-anchor="end">Touch ring</text><text class="spec" x="130.2" y="221.6" text-anchor="end">SoftPot, Ø65.7</text><polyline class="leader" points="226.0,136.4 135.2,122.0"/><circle class="dot" cx="226.0" cy="136.4" r="2.2"/><text class="lbl" x="130.2" y="126.0" text-anchor="end">Round display</text><text class="spec" x="130.2" y="140.0" text-anchor="end">GC9A01, Ø33 window</text><polyline class="leader" points="235.6,292.4 135.2,299.6"/><circle class="dot" cx="235.6" cy="292.4" r="2.2"/><text class="lbl" x="130.2" y="303.6" text-anchor="end">Simon buttons</text><text class="spec" x="130.2" y="317.6" text-anchor="end">red, yellow, green</text><polyline class="leader" points="240.4,233.0 135.2,251.6"/><circle class="dot" cx="240.4" cy="233.0" r="2.2"/><text class="lbl" x="130.2" y="255.6" text-anchor="end">Ring tail slot</text><text class="spec" x="130.2" y="269.6" text-anchor="end">12 × 1.6</text><polyline class="leader" points="547.2,225.2 581.2,210.8"/><circle class="dot" cx="547.2" cy="225.2" r="2.2"/><text class="lbl" x="586.2" y="214.8" text-anchor="start">Trigger</text><text class="spec" x="586.2" y="228.8" text-anchor="start">big red button</text><polyline class="leader" points="513.6,527.6 581.2,501.2"/><circle class="dot" cx="513.6" cy="527.6" r="2.2"/><text class="lbl" x="586.2" y="505.2" text-anchor="start">USB-C</text><text class="spec" x="586.2" y="519.2" text-anchor="start">charge and flash</text><polyline class="leader" points="904.0,150.8 934.8,122.0"/><circle class="dot" cx="904.0" cy="150.8" r="2.2"/><text class="lbl" x="939.8" y="126.0" text-anchor="start">M2 screws × 4</text><polyline class="leader" points="823.0,506.0 934.8,479.6"/><circle class="dot" cx="823.0" cy="506.0" r="2.2"/><text class="lbl" x="939.8" y="483.6" text-anchor="start">Lanyard slot</text></svg>
